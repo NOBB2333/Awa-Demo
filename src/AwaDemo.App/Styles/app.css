@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+}
+
+.perf-metric-val {
+  contain: layout size;
+  width: 60px;
+  height: 26px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.perf-metric-val-wide {
+  contain: layout size;
+  width: 84px;
+  height: 26px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--foreground);
+}
+
+.perf-canvas-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #0b1120;
+}
+
+.perf-motion-track {
+  height: 16px;
+  border-radius: 8px;
+  background-color: var(--muted);
+  overflow: hidden;
+  padding: 2px;
+}
+
+.perf-motion-bar {
+  width: 100%;
+  height: 12px;
+  border-radius: 6px;
+  background-color: #3b82f6;
+  transform-origin: left center;
+  will-change: transform, opacity;
+}
+
+.perf-motion-bar-emerald {
+  background-color: #10b981;
+}
+
+.perf-motion-bar-violet {
+  background-color: #8b5cf6;
+}
+
+.perf-motion-bar-amber {
+  background-color: #f59e0b;
+}
+
+.perf-list-viewport {
+  flex: 1;
+  min-height: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background-color: var(--card);
+}
+
+.perf-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 36px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.perf-list-row:hover {
+  background-color: var(--muted);
+}
+
+.perf-list-id {
+  width: 78px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.perf-list-service {
+  width: 160px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.perf-list-level-info {
+  width: 68px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #10b981;
+}
+
+.perf-list-level-warn {
+  width: 68px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f59e0b;
+}
+
+.perf-list-level-err {
+  width: 68px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #ef4444;
+}
+
+.perf-list-msg {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--foreground);
+}
+
+.perf-list-latency {
+  width: 84px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  text-align: right;
+}
+
+.perf-table-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.perf-table-head {
+  background-color: var(--muted);
+  font-weight: 600;
+}
+
+.perf-col-name {
+  width: 170px;
+  font-size: 13px;
+}
+
+.perf-col-backend {
+  width: 110px;
+  font-size: 13px;
+}
+
+.perf-col-num {
+  width: 96px;
+  font-size: 13px;
+  text-align: right;
+}
+
+.perf-col-bytes {
+  width: 116px;
+  font-size: 13px;
+  text-align: right;
+}
+
+.perf-col-note {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}

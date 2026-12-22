@@ -1,0 +1,89 @@
+@using System.Diagnostics
+
+<div class="@(Dark ? "dark" : "") flex h-full flex-col gap-4 bg-background p-6 text-foreground">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+            <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Icon Document="@LucideIcons.LayoutDashboard" Size="20px" />
+            </div>
+            <div class="flex flex-col">
+                <text class="text-xl font-semibold">AwAUI Perf Studio</text>
+                <text class="text-xs text-muted-foreground">Pure C# · Zero WebView · .awaui + Shadcn + Tailwind v4 · .NET 11 (C# 15)</text>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <Badge Variant="BadgeVariant.Secondary">@RendererBadge</Badge>
+            <Badge Variant="BadgeVariant.Outline">@($"Startup {FirstFrameLabel}")</Badge>
+            <Button Variant="ButtonVariant.Outline" Size="ButtonSize.Sm" @onclick="ToggleTheme">
+                <Icon Document="@(Dark ? LucideIcons.Sun : LucideIcons.Moon)" Size="15px" />
+                @(Dark ? "Light" : "Dark")
+            </Button>
+        </div>
+    </div>
+
+    <Tabs Value="@ActiveTab" ValueChanged="OnTabChanged" Class="flex flex-1 flex-col gap-3 min-h-0">
+        <TabsList>
+            <TabsTrigger Value="canvas">
+                <Icon Document="@LucideIcons.LayoutDashboard" Size="14px" /> Canvas Stress
+            </TabsTrigger>
+            <TabsTrigger Value="reactive">
+                <Icon Document="@LucideIcons.RefreshCw" Size="14px" /> Zero-Rebuild Motion
+            </TabsTrigger>
+            <TabsTrigger Value="list">
+                <Icon Document="@LucideIcons.Search" Size="14px" /> 100K Virtual List
+            </TabsTrigger>
+            <TabsTrigger Value="bench">
+                <Icon Document="@LucideIcons.CircleCheck" Size="14px" /> Benchmark Runner
+            </TabsTrigger>
+        </TabsList>
+
+        <TabsContent Value="canvas" Class="flex flex-1 flex-col min-h-0">
+            <CanvasPerfPanel />
+        </TabsContent>
+
+        <TabsContent Value="reactive" Class="flex flex-1 flex-col min-h-0">
+            <ReactivePerfPanel />
+        </TabsContent>
+
+        <TabsContent Value="list" Class="flex flex-1 flex-col min-h-0">
+            <VirtualListPanel />
+        </TabsContent>
+
+        <TabsContent Value="bench" Class="flex flex-1 flex-col min-h-0">
+            <BenchReportPanel />
+        </TabsContent>
+    </Tabs>
+</div>
+
+@code {
+    [State] bool _dark = true;
+    [State] string _activeTab = "canvas";
+    [State] string _firstFrameLabel = "--";
+
+    string RendererBadge => AppRuntimeInfo.RequestedSoftware ? "Software CPU (--software)" : "GPU Auto (D3D11)";
+
+    protected override void OnMount()
+    {
+        if (AppRuntimeInfo.FirstFrameMs <= 0)
+        {
+            double procMs = AppRuntimeInfo.ProcessStartUtc > DateTime.MinValue
+                ? (DateTime.UtcNow - AppRuntimeInfo.ProcessStartUtc).TotalMilliseconds
+                : 0;
+            double mainMs = AppRuntimeInfo.StartTimestamp > 0
+                ? Stopwatch.GetElapsedTime(AppRuntimeInfo.StartTimestamp).TotalMilliseconds
+                : 0;
+            AppRuntimeInfo.FirstFrameMs = procMs > mainMs ? procMs : mainMs;
+        }
+        FirstFrameLabel = AppRuntimeInfo.FirstFrameMs > 0
+            ? $"{AppRuntimeInfo.FirstFrameMs:F0} ms"
+            : "<1 ms";
+    }
+
+    void ToggleTheme() => Dark = !Dark;
+
+    void OnTabChanged(string? value)
+    {
+        if (!string.IsNullOrEmpty(value))
+            ActiveTab = value;
+    }
+}

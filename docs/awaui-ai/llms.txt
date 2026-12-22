@@ -1,0 +1,574 @@
+# AwAUI Documentation
+
+> AwAUI is a pure C# cross-platform self-drawn UI engine targeting Windows, macOS, Linux, WebAssembly (Browser), Android, iOS, and HarmonyOS (鸿蒙). It combines compile-time source-generated `.awaui` single-file components and pure C# code-first `Component.Build()`, a standard CSS cascade/layout engine (Flexbox, Grid, Block, Inline, Table) with Tailwind v4 utility support, two first-class component stacks (AwAUI.Shadcn and AwAUI.Controls + Fluent), pure C# GPU/software rendering, NativeAOT friendliness, and built-in F12 DevTools — rendering natively in pure C# (not a WebView shell), with optional `AwAUI.WebView` hybrid widget hosting for ECharts or Monaco Editor.
+
+## Recommended AI Fetch Strategy (Start Here)
+
+Do **not** blindly download `/llms-full.txt` (~1,794 KB / ~459K tokens) unless you are building a local RAG index. Instead, load only what matches your task:
+
+- **Always load first (system rules / AGENTS.md, ~29 KB / ~7K tokens)**: `https://awaui.com/llms/rules.txt`
+- **New modern SaaS / AI app (Shadcn + Tailwind v4)**: fetch `/llms/rules.txt` + `/llms/quickstart.txt` + `/llms/shadcn.txt`
+- **New enterprise desktop / DataGrid / MVVM app (Fluent)**: fetch `/llms/rules.txt` + `/llms/quickstart.txt` + `/llms/fluent.txt`
+- **Pure C# code-first UI (`AwAUIUseMarkup=false`) & 60fps zero-rebuild components**: fetch `/llms/rules.txt` + `/llms/csharp.txt`
+- **Migrating an existing Avalonia 11/12 project**: fetch `/llms/rules.txt` + `/llms/migration.txt`
+- **Migrating an existing WPF (.NET Framework 4.x / .NET 8–10) project**: fetch `/llms/rules.txt` + `/llms-wpf.txt` (or `/llms/wpf-migration.txt`)
+- **Multi-window, Android/iOS, HarmonyOS (NativeAOT), Browser WASM, OS services (notifications/tray/menus/haptics/share/deep-links), `AwAUI.Media` audio/video, or `AwAUI.WebView`**: fetch `/llms/platforms.txt`
+- **Charts, Lucide icons, `AwAUI.Media` playback, headless primitives, custom drawing, or 60fps animations**: fetch `/llms/visuals.txt`
+- **Single doc page as raw Markdown**: `https://awaui.com/docs/{slug}.md` (append `?locale=zh-CN` for Chinese; `/llms.txt` and `/llms-full.txt` also support `?locale=zh-CN` and `ETag`/`304`)
+- **Machine-readable JSON APIs**: `/api/v1/ai/packs`, `/api/v1/components?page=1&pageSize=100`, `/api/v1/components/{slug}`, `/api/v1/samples`, `/api/v1/docs/search?q=...`
+
+## Task-Scoped AI Context Packs
+
+| Pack | URL | Pages | Size | Est. Tokens | Best For |
+|---|---|---:|---:|---:|---|
+| `rules` | `https://awaui.com/llms/rules.txt` | 0 | 29 KB | ~7.5K | Every AI coding session (drop directly into AGENTS.md / CLAUDE.md / .cursor/rules/awaui.mdc) |
+| `quickstart` | `https://awaui.com/llms/quickstart.txt` | 34 | 316 KB | ~80.9K | Scaffolding a new app, learning .awaui syntax & compiler, pure C# UI, state reactivity, CSS/Tailwind v4 & CLI |
+| `csharp` | `https://awaui.com/llms/csharp.txt` | 13 | 155 KB | ~39.6K | Pure C# code-first UI (AwAUIUseMarkup=false), SwiftUI-style Component.Build(), and 60fps zero-rebuild components |
+| `shadcn` | `https://awaui.com/llms/shadcn.txt` | 45 | 684 KB | ~175.1K | Building modern SaaS, dashboards, and AI agent apps with AwAUI.Shadcn |
+| `fluent` | `https://awaui.com/llms/fluent.txt` | 25 | 336 KB | ~86.1K | Building high-density enterprise desktop tools, IDEs, DataGrid views & MVVM apps |
+| `migration` | `https://awaui.com/llms/migration.txt` | 13 | 221 KB | ~56.5K | Porting an existing Avalonia 11/12 codebase incrementally to AwAUI |
+| `wpf-migration` | `https://awaui.com/llms/wpf-migration.txt` | 10 | 140 KB | ~35.8K | Porting an existing WPF (.NET Framework 4.x / .NET 8–10 WindowsDesktop) codebase incrementally to AwAUI (also at /llms-wpf.txt) |
+| `platforms` | `https://awaui.com/llms/platforms.txt` | 18 | 192 KB | ~49.2K | Multi-platform hosting, Android/iOS/HarmonyOS/WASM, OS platform services, notifications/tray/menus, AwAUI.Media audio/video & engine internals |
+| `visuals` | `https://awaui.com/llms/visuals.txt` | 21 | 203 KB | ~51.9K | Data visualization, audio/video playback, custom design systems, headless primitives, SVG icons, custom rendering & 60fps zero-rebuild animations |
+
+## 14 Hard Anti-Hallucination Rules (MUST Follow)
+
+1. **Only 6 intrinsic elements exist**: `div`, `text`, `span`, `img`, `svg`, `input`. NEVER emit HTML tags like `<p>`, `<h1>`–`<h6>`, `<strong>`, `<header>`, `<main>`, `<section>`, `<ul>`, `<li>`, `<button>`, or `<a>`.
+2. **`class` vs `Class` casing is strict**: Intrinsic elements (`<div>`, `<text>`, `<span>`) use lowercase `class="..."`; C#/`.awaui` components (`<Card>`, `<Button>`, `<Input>`) use PascalCase `Class="..."`.
+3. **No `<LucideIcon>` component exists**: Render Lucide icons with `<Icon Document="@LucideIcons.Plus" Size="16px" />` (from `AwAUI.UI` + `AwAUI.Icons.Lucide`) or `<Svg Document="@LucideIcons.Sun" Class="..." />`.
+4. **Window construction uses `WindowOptions` on `DesktopApplicationLifetime`**: NEVER write `new Window { Width = ..., Height = ... }`. Always switch on `Lifetime` (`DesktopApplicationLifetime desktop` → `desktop.MainWindow = new Window(new WindowOptions { Title = "...", Size = new Size(1240, 820) }) { Content = new App() }`, `SingleViewApplicationLifetime singleView` → `singleView.MainView = new App()`).
+5. **Prevent Shadcn vs Fluent tag collisions**: Pick ONE primary visual stack per app. In Shadcn projects, add `<AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>` to `.csproj` so `<Button>`, `<Slider>`, `<Calendar>`, and `<Tabs>` resolve unambiguously to `AwAUI.Shadcn`.
+6. **Never use Avalonia XAML or Web/JS DOM APIs**: Do NOT emit `{Binding}`, `x:DataType`, `StackPanel.Orientation`, `StyledProperty`, `TopLevel.GetTopLevel`, `window`, `document`, or arbitrary DOM JS interop. AwAUI renders natively in pure C# (not a WebView shell); when hosting rich web widgets (ECharts, Monaco Editor), use the optional `AwAUI.WebView` host with `AutoFreezeOnOverlay = true` (see `https://awaui.com/docs/concepts/custom-controls.md`).
+7. **Immutable updates for reactive collections**: When mutating `State<List<T>>`, replace the reference via `_items.Update(list => ...)` instead of calling `list.Add(...)` in place.
+8. **Always put `@key` on `@foreach` items**: Every loop rendering components or interactive rows MUST supply a stable `@key="item.Id"`.
+9. **Shared primitive enums**: Import `@using AwAUI.Controls.Primitives` in `_Imports.awaui` whenever using `Side`, `Orientation`, or `Direction`.
+10. **Two-way binding & controlled props**: Intrinsic `<input>` supports `@bind="_draft"` (`State<string>`); Shadcn components expose `Value`/`ValueChanged`, `Checked`/`CheckedChanged`, `Open`/`OpenChanged`, `Pressed`/`PressedChanged` supporting `@bind-Value` / explicit callbacks.
+11. **NativeAOT / Trim-safe by default**: `.awaui` compiles at build time via Roslyn source generation. Avoid `System.Reflection` or dynamic `Type.GetType` so `<PublishAot>true</PublishAot>` works cleanly on desktop and HarmonyOS.
+12. **Clean host separation**: Keep shared UI (`MyApp`) decoupled from host heads (`MyApp.Desktop`, `MyApp.Browser`, `MyApp.Android`, `MyApp.iOS`, `MyApp.HarmonyOS`). Use the platform entry packages (`AwAUI.Desktop.App`, `AwAUI.Browser.App`, `AwAUI.iOS.App`, `AwAUI.Android.App`, `AwAUI.HarmonyOS.App`) and attach DevTools in `#if DEBUG` with `.UseDevToolsPanel()` (trimmed automatically in Release).
+13. **High-Performance Zero-Rebuild Components**: NEVER mutate `State<T>.Value` inside 16ms `UIClock.Schedule` loops, `OnPointerMove`, or `OnScroll` handlers, and NEVER read `ScrollController.ReactiveOffset*` inside `Build()`. Use `[Motion]` + `BindVisual` / `Element.SetVisualOverride(in VisualProps)` for zero-string/zero-cascade 60–120fps transforms, opacity, and scroll-linked effects (fall back to `Ref<Element>` + `Element.SetStyleOverride` / `SetStyleOverrides` only for layout-dimension springs), use `UIRoot.RequestAfterLayout` for zero-frame-flash FLIP layout animations, read `State<T>.Peek()` outside `Build()`, group multi-state writes in `Reactive.Batch(...)`, call `DrawingSurfaceElement.InvalidatePaint()` for custom vector canvases, and dispose all timers/adapters in `OnUnmount()`. See `https://awaui.com/docs/concepts/high-performance-components.md`.
+14. **Use Unified `Platform` (`AwAUI.Platform`) & `AwAUI.Media` APIs (NEVER Hallucinate WPF/WinForms/MAUI/Avalonia OS APIs)**: Do NOT emit `OpenFileDialog`, `SaveFileDialog`, `NotifyIcon`, `MessageBox.Show`, `MediaElement`, `Microsoft.Maui.Essentials`, or `TopLevel.StorageProvider`. Always use the non-null `Platform` entry point on components, windows, and `Application` (`Platform.Clipboard`, `Platform.Files`, `Platform.Dialogs`, `Platform.Launcher`, `Platform.Paths`, `Platform.Notifications`, `Platform.Tray`, `Platform.MenuBar`, `Platform.Share`, `Platform.Haptics`, `Platform.Get<T>()`) and `AwAUI.Media` (`UseMedia()`, `<Video>`, `<Audio>`, `AudioPlayer`, `MediaController`, `IMediaDataSource`), check `IsSupported` / `PickerResult.Status` cleanly, and use `AwAUI.Headless` test doubles in CI. See `https://awaui.com/docs/concepts/platform-services.md`.
+
+## Basic-Usage Performance Guardrails (Avoid Silent Slow Paths)
+
+- **Reactive state & `PropsEqual` stability**: Prefer `[State]` / `[Computed]` / `[Motion]` in `.awaui` `@code` over eager field initializers (`new List<>()`, `new State<T>(Expensive())`) which execute on every discarded child carrier. Never pass loop-capturing lambdas (`() => Select(item)`) or fresh `.ToList()` / non-`record` objects as child props in `@foreach` (breaks auto-generated `PropsEqual`); pass the item prop + a stable method group. Use `{ get; set; }` for mutable props (changing `{ get; init; }` forces full subtree unmount/remount).
+- **Lists & virtualization**: Virtualize collections over ~100 items with `ItemsRepeater` (`ItemsControl`/`ListBox`/`TreeView` default `IsVirtualized = false`). Always give `ItemsRepeater` a constrained viewport (`height`/`max-height` or `flex: 1; min-height: 0` — any `Class`/`Style` removes its 240px fallback), fixed `ItemHeight`, and cached `ItemTemplate`/`ItemKey` delegates so scroll row reuse stays active. Keep repeated list rows clean (no per-row `style="..."`, `id`, `position: relative`, `opacity < 1`, or `transform`) to preserve O(1) StyleSharing and O(log N) monotonic culling/hit-testing.
+- **Styling, compositing & scrolling**: Use static CSS classes (`ClassValue.Cx` for conditional classes) instead of interpolated `style="..."`. Avoid universal sharing-breaking selectors like `.list :nth-child(odd)` (write `.list > .row:nth-child(odd)`) and broad ancestor `:hover` rules (`.page:hover .item`). Prefer `rgba(...)` over `opacity < 1` on non-leaf containers (avoids offscreen `PushLayer`), declare `will-change: transform` before animating, avoid `backdrop-filter` and unnecessary `position: sticky` on heavy scroll views, and call `element.SetPointerCapture(e.PointerId)` during pointer drags.
+- **Text, images & MVVM**: Use `Text.BindFormatted<T>` + CSS `contain: layout size` for high-frequency numeric/status text (zero string allocation, zero ancestor relayout); split streaming logs into `ItemsRepeater` rows instead of one huge `white-space: pre-wrap` block. Set explicit `Width`/`Height` hints on `<Image>` to prevent async load layout shift, always pass a stable `key` to `ImageSource.FromBytes`/`FromStream`, and pre-downscale oversized photos. In MVVM, avoid reflection string-path `Binding` (not NativeAOT-safe); use compiled `ObservableStateAdapter.For(...)` and dispose it in `OnUnmount()` (never `ToState`/`ToComputed` on long-lived ViewModels).
+
+## Cross-Platform OS, Mobile & Media API Quick Lookup (Source-Verified)
+
+| Capability | Primary Contract & Entrypoint | Key Methods / Properties | Raw Doc |
+|---|---|---|---|
+| **Clipboard** | `Platform.Clipboard` (`AwAUI.Platform.Clipboard`) | `GetTextAsync()`, `SetTextAsync(text)`, `GetHtmlAsync()`, `GetImageAsync()`, `SetDataAsync(mime, bytes, text)`, `GetDataAsync(mime)`, `SupportedFormats`, `ClearAsync()` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **File & Folder Pickers** | `Platform.Files` (`StorageProvider`) | `PickFilesAsync(opts)`, `PickSaveFileAsync(opts)`, `PickFolderAsync(opts)` → `PickerResult<T>` (`Ok`/`Cancelled`/`Unsupported`/`Failed`), `StorageFile.OpenReadAsync()` / `OpenWriteAsync()` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **Dialogs & Launcher** | `Platform.Dialogs` / `Platform.Launcher` | `ConfirmAsync(...)`, `ShowMessageAsync(...)`, `LaunchUriAsync(uri)`, `RevealAsync(path)` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **System Notifications** | `Platform.Notifications` (`NotificationService`) | `IsSupported`, `Capabilities`, `RegisterChannelAsync(ch)`, `GetPermissionAsync()`, `RequestPermissionAsync()`, `ShowAsync(NotificationRequest)`, `CloseAsync(id)`, `Activated` / `Dismissed` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **Native Menu Bar** | `Platform.MenuBar` (`NativeMenuBar`) | `NativeMenu`, `NativeMenuItem` (`Gesture`, `IsChecked`, `Submenu`, `Role`), `NotifyChanged()` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **System Tray Icon** | `Platform.Tray` (`TrayIconProvider`) | `TrayIcon` (`Icon`, `ToolTip`, `Title`, `IsTemplateIcon`, `Menu`, `ClickBehavior`, `Clicked`, `IsVisible`, `Dispose()`); pair with `ShutdownMode.OnExplicitShutdown` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **Displays & HiDPI** | `Platform.Screens` (`Screens`) | `All`, `Primary`, `FromPoint(pt)`, `FromWindow(win)`, `Screen` (`Bounds`, `WorkingArea`, `Scaling`, `IsPrimary`), `Changed` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **OS Preferences & A11y** | `Platform.Settings` / `Platform.Get<T>()` (`PlatformSettings`, `IAppearancePreference`, `IReducedMotionPreference`) | `PrefersDark`, `PrefersReducedMotion`, `AccentColor`, `HighContrast`, `FontScale`, `PrimaryPointerCapability` (`Fine`/`Coarse`), `WindowImpl.Accessibility` | `https://awaui.com/docs/concepts/platform-services.md` |
+| **Mobile & Share Services** | `Platform.Haptics` (`IHapticsService`), `Platform.Share` (`IShareService`), `Platform.Get<IAppActivationService>()` / `ISystemBarsService` / `IBackButtonService` | `Perform(HapticFeedbackKind)`, `ShareAsync(ShareRequest)`, `InitialActivation`/`Activated` (Deep Links), `SetStatusBarStyle(SystemBarStyle)`, `BackRequested`, `WindowImpl.SafeAreaInsets` | `https://awaui.com/docs/mobile.md` |
+| **Audio & Video** | `AwAUI.Media` + `AwAUI.Media.Desktop` (`.UseMedia()`) / `Android`/`iOS`/`HarmonyOS` | `<Video Source="..." ShowControls="true" />`, `<Audio>`, `AudioPlayer`, `MediaController` (`Open`/`Play`/`Pause`/`Seek`/`Volume`/`PlaybackRate`), `MediaSource.FromUri`/`FromFile`/`FromStream`/`FromDataSource(IMediaDataSource)`, `HeadlessMediaBackend` | `https://awaui.com/docs/concepts/media-playback.md` |
+| **Multi-Window & Chrome** | `Window`, `WindowOptions`, `IWindowChrome`, `WindowManager` | `ShowDialogAsync<T>(owner)`, `WindowDecorations.None`, `BeginDragResize`, `WindowCapabilities`, `RequestAttention`, `ClosingRequested` | `https://awaui.com/docs/concepts/multi-window.md` |
+| **Input, IME & Drag-Drop** | `PointerEvent`, `KeyEvent`, `TextInputMethod`, `ITextInputClient`, `DragSource`, `DataTransfer` | `SetPointerCapture`/`ReleasePointerCapture`, `PhysicalKey`/`KeyValues`, `TextInputContentType`, `DragSource.StartDragAsync(data, effects)`, `IWindowDragDropEvents` | `https://awaui.com/docs/concepts/input-events.md` |
+| **7-Platform Host Heads** | `AwAUI.Desktop.App` / `Browser.App` / `Android.App` / `iOS.App` / `HarmonyOS.App` / `Headless` | `AwAppBuilder.Create().Run<MainPage>(args)`, `BrowserAppBuilder.Create().RunAsync<MainPage>(args)`, `AwAUIActivity` / `AwAUIAndroidActivity`, `IosAppBuilder.Create().Run<MainPage>(args)` (`IosApplication.Run`), `OhosAppBuilder.Create().Init<MainPage>(...)`, `HeadlessPlatform` | `https://awaui.com/docs/platforms.md` |
+
+## Quick Product Starter (100% Source-Verified Golden Blueprints)
+
+### 1. Choose Your Stack
+- **Modern App / SaaS / AI UI (Recommended)**: `AwAUI.Desktop.App` + `AwAUI.Markup` + `AwAUI.Shadcn` + `AwAUI.Tailwind` + `AwAUI.Icons.Lucide` (+ optional `AwAUI.Charts`). Set `<AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>` in `.csproj` and call `.UseShadcnTheme()` on the app builder.
+- **Classic Desktop / DataGrid / Avalonia-style MVVM**: `AwAUI.Desktop.App` (includes `AwAUI.Controls` + default Fluent theme) + `AwAUI.Controls.DataGrid` + `AwAUI.Mvvm`.
+- **Pure C# Code-First UI (No `.awaui` files)**: Set `<AwAUIUseMarkup>false</AwAUIUseMarkup>` and override `Component.Build()` with object-initializer `Node` trees (see `https://awaui.com/docs/csharp/code-first-ui.md`).
+- **Cross-platform multi-head solution (`awaui-cross`)**: Scaffold a shared UI core + only the target heads you need via `awaui new MyApp -t awaui-cross --platforms desktop,browser,ios,android,harmony --ui shadcn` (or `dotnet new awaui-cross -n MyApp --Desktop --Browser --Ios --Android --Harmony`).
+- **Cross-stack assets**: `AwAUI.Charts`, `AwAUI.Icons.Lucide` (`Icon` + `LucideIcons.*`), `AwAUI.Controls.Primitives`, and optional `AwAUI.WebView` (for ECharts/Monaco) work cleanly in both stacks.
+
+### 2. Verified `.csproj` + `_Imports.awaui` (Shadcn Stack, AwAUI 0.3.0)
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>MyApp</RootNamespace>
+    <!-- Disables AwAUI.Controls built-in tag namespace so <Button>/<Slider>/<Tabs> resolve to AwAUI.Shadcn -->
+    <AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.0" />
+    <PackageReference Include="AwAUI.Markup" Version="0.3.0" />
+    <PackageReference Include="AwAUI.Shadcn" Version="0.3.0" />
+    <PackageReference Include="AwAUI.Tailwind" Version="0.3.0" />
+    <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.0" />
+    <PackageReference Include="AwAUI.DevTools" Version="0.3.0" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+</Project>
+```
+
+> Upgrading from 0.2.x? See `https://awaui.com/docs/migrating-to-0-3.md`.
+
+`_Imports.awaui`:
+```razor
+@using AwAUI.Controls.Primitives
+@using AwAUI.Shadcn
+@using AwAUI.Icons.Lucide
+@using AwAUI.UI
+@using AwAUI.Svg
+```
+
+### 3. Verified `Program.cs` & Cross-Platform `Application` Bootstrap
+```csharp
+using AwAUI;
+using AwAUI.Desktop;
+using AwAUI.Platform;
+using AwAUI.Shadcn;
+using AwAUI.UI;
+
+return AwAppBuilder.Create()
+    .UseShadcnTheme()
+#if DEBUG
+    .UseDevToolsPanel()
+#endif
+    .Run<MyApplication>(args);
+
+public sealed class MyApplication : Application
+{
+    protected override Node CreateMainView() => new App();
+
+    protected override void ConfigureMainWindow(WindowOptions options)
+    {
+        options.Title = "My AwAUI Product";
+        options.Size = new Size(1240, 820);
+    }
+}
+```
+
+### 4. Verified Single-File `.awaui` Component (`App.awaui`)
+```razor
+@using System
+@using System.Collections.Generic
+@using AwAUI.Shadcn
+@using AwAUI.Icons.Lucide
+@using AwAUI.UI
+
+<div class="flex h-full flex-col gap-6 bg-background p-8 text-foreground">
+    <div class="flex items-center justify-between">
+        <text class="text-2xl font-semibold">@_title</text>
+        <Badge Variant="BadgeVariant.Secondary">Total: @_items.Count</Badge>
+    </div>
+    <Card Class="max-w-lg">
+        <CardHeader>
+            <CardTitle>Quick Task</CardTitle>
+            <CardDescription>Pure C# reactive [State] + Tailwind v4 + NativeAOT</CardDescription>
+        </CardHeader>
+        <CardContent Class="flex flex-col gap-4">
+            <Input Value="@_draft" ValueChanged="OnDraftChanged" Placeholder="Enter task title..." />
+            <div class="flex items-center gap-2">
+                <Button Variant="ButtonVariant.Default" @onclick="AddTask">
+                    <Icon Document="@LucideIcons.Plus" Size="16px" /> Add Task
+                </Button>
+                <Button Variant="ButtonVariant.Outline" @onclick="ClearAll">Clear</Button>
+            </div>
+            <div class="flex flex-col gap-2">
+                @foreach (var item in _items)
+                {
+                    <div @key="item.Id" class="flex items-center justify-between rounded-md border border-border px-3 py-2">
+                        <text class="text-sm">@item.Title</text>
+                    </div>
+                }
+            </div>
+        </CardContent>
+    </Card>
+</div>
+
+@code {
+    sealed record TaskItem(Guid Id, string Title);
+
+    [State] string _title = "AwAUI Workspace";
+    [State] string _draft = string.Empty;
+    [State] IReadOnlyList<TaskItem> _items = [];
+
+    void OnDraftChanged(string? value) => _draft = value ?? string.Empty;
+
+    void AddTask()
+    {
+        var title = Reactive.Untrack(() => _draft).Trim();
+        if (title.Length == 0) return;
+        Reactive.Batch(() =>
+        {
+            _items = [new TaskItem(Guid.NewGuid(), title), .._items];
+            _draft = string.Empty;
+        });
+    }
+
+    void ClearAll() => _items = [];
+}
+```
+
+## Complete AwAUI Component Library (51 Component Families)
+
+### Stack: Core (2)
+
+#### Layout
+- **ScrollViewer & Built-in Elements** (`AwAUI.UI`, slug: `scroll-viewer`) [docs](https://awaui.com/docs/layout.md): Low-level built-in elements (div / text / span / img / svg) and a momentum scrolling viewport with scroll-snap and sticky support.
+  - Usage: `<div class="flex flex-col gap-3 overflow-y-auto h-full"><text class="font-semibold">Hello AwAUI</text></div>`
+
+#### Primitives
+- **Headless Primitives (Focus, Popper, Layer, Virtualizer)** (`AwAUI.Controls`, slug: `headless-primitives`) [docs](https://awaui.com/docs/controls/primitives/focus-scope.md): Unstyled behavior primitives: FocusScope, RovingFocus, DismissableLayer, PopperEngine, and Virtualizer.
+  - Usage: `<FocusScope TrapFocus="true"><DismissableLayer OnDismiss="Close">...</DismissableLayer></FocusScope>`
+
+### Stack: Fluent (9)
+
+#### Actions
+- **Fluent Buttons (Button, SplitButton, DropDownButton)** (`AwAUI.Controls`, slug: `fluent-buttons`) [docs](https://awaui.com/docs/controls/fluent/buttons.md): Classic Fluent desktop button family: accent Button, SplitButton, DropDownButton, RepeatButton, and HyperlinkButton.
+  - Usage: `<Button IsAccent="true" @onclick="OnApply">Apply</Button>`
+
+#### Data
+- **DataGrid** (`AwAUI.Controls.DataGrid`, slug: `data-grid`) [docs](https://awaui.com/docs/controls/fluent/datagrid.md): High-performance virtualized enterprise data grid with column sorting, inline editing, column resizing, and MVVM binding.
+  - Usage: `<DataGrid Items="@_rows" AutoGenerateColumns="true" CanUserSortColumns="true" />`
+- **ListBox, TreeView, ItemsControl & ItemsRepeater** (`AwAUI.Controls`, slug: `fluent-collections`) [docs](https://awaui.com/docs/controls/fluent/listbox-treeview.md): Virtualized list and tree view controls with multi-selection, keyboard navigation, and custom data templates.
+  - Usage: `<TreeView Items="@_nodes" />`
+- **TreeDataGrid** (`AwAUI.Controls.DataGrid`, slug: `tree-data-grid`) [docs](https://awaui.com/docs/controls/fluent/treedatagrid.md): Hierarchical tree data grid with node expand/collapse, multi-column properties, and virtualization for large datasets.
+  - Usage: `<TreeDataGrid Source="@_treeSource" />`
+
+#### Feedback
+- **InfoBar, ProgressBar, ProgressRing, Expander & ToolTip** (`AwAUI.Controls`, slug: `fluent-feedback`) [docs](https://awaui.com/docs/controls/fluent/infobar-progress.md): Desktop feedback and information controls: message banners, progress bars/rings, expanders, and tooltips.
+  - Usage: `<InfoBar Severity="InfoBarSeverity.Success" Title="Build succeeded" IsOpen="true" />`
+
+#### Inputs
+- **ComboBox, DatePicker, CalendarDatePicker & TimePicker** (`AwAUI.Controls`, slug: `fluent-pickers`) [docs](https://awaui.com/docs/controls/fluent/combobox-autocomplete.md): Fluent desktop combo boxes and date/time pickers for dense forms and two-way MVVM binding.
+  - Usage: `<ComboBox Items="@_themes" SelectedItem="@_selectedTheme" />`
+- **TextBox, MaskedTextBox, NumericUpDown & AutoCompleteBox** (`AwAUI.Controls`, slug: `fluent-inputs`) [docs](https://awaui.com/docs/controls/fluent/textbox.md): Desktop data-entry controls: text box, masked input, numeric stepper, auto-complete box, and ColorPicker.
+  - Usage: `<NumericUpDown Value="@_port" Minimum="1024" Maximum="65535" />`
+
+#### Layout
+- **DockPanel, RelativePanel, GridSplitter, Viewbox & Canvas** (`AwAUI.Controls`, slug: `fluent-panels`) [docs](https://awaui.com/docs/controls/fluent/panels.md): Classic desktop layout panels and an absolute-positioning Canvas for WPF / Avalonia developers.
+  - Usage: `<DockPanel><Border Dock="Top">Toolbar</Border><Content>Workspace</Content></DockPanel>`
+
+#### Navigation
+- **TabControl, SplitView, Menu & MenuFlyout** (`AwAUI.Controls`, slug: `fluent-navigation`) [docs](https://awaui.com/docs/controls/fluent/splitview-tabcontrol.md): Desktop app shell and menu system: multi-tab views, a collapsible SplitView pane, a main menu bar, and flyout menus.
+  - Usage: `<SplitView IsPaneOpen="true"><Pane>...</Pane><Content>...</Content></SplitView>`
+
+### Stack: Shadcn (33)
+
+#### Actions
+- **Button** (`AwAUI.Shadcn`, slug: `button`) [docs](https://awaui.com/docs/controls/shadcn/button.md): Shadcn button with six variants (Default, Secondary, Outline, Ghost, Destructive, Link) and multiple sizes.
+  - Usage: `<Button Variant="ButtonVariant.Default" Size="ButtonSize.Default" @onclick="OnSave">Save changes</Button>`
+- **ButtonGroup** (`AwAUI.Shadcn`, slug: `button-group`) [docs](https://awaui.com/docs/controls/shadcn/button.md): Combines related buttons into a compact segmented action bar with unified corner radii and joined borders.
+  - Usage: `<ButtonGroup><Button Variant="ButtonVariant.Outline">Day</Button><Button Variant="ButtonVariant.Outline">Week</Button></ButtonGroup>`
+- **Toggle & ToggleGroup** (`AwAUI.Shadcn`, slug: `toggle`) [docs](https://awaui.com/docs/controls/shadcn/toggle-group.md): Two-state toggle button and single/multi-select toggle group, commonly used for editor toolbars and view switching.
+  - Usage: `<Toggle @bind-Pressed="_bold" Variant="ToggleVariant.Outline">Bold</Toggle>`
+
+#### AI & Chat
+- **AI Chat (Bubble, Message, Attachment, Questionnaire)** (`AwAUI.Shadcn`, slug: `ai-chat`) [docs](https://awaui.com/docs/controls/shadcn/bubble-message.md): Built-in conversational UI kit for AI apps: message bubbles, an auto-scrolling message stream, attachment cards, and structured questionnaires.
+  - Usage: `<MessageScroller><Message Role="assistant"><Bubble>Hello from AwAUI!</Bubble></Message></MessageScroller>`
+
+#### Data
+- **Table & DataTable** (`AwAUI.Shadcn`, slug: `data-table`) [docs](https://awaui.com/docs/controls/shadcn/data-table.md): Semantic Table and strongly typed DataTable with sorting, filtering, pagination, and column definitions.
+  - Usage: `<DataTable Columns="@_columns" Data="@_rows" />`
+
+#### Display
+- **Accordion, Collapsible & Carousel** (`AwAUI.Shadcn`, slug: `accordion`) [docs](https://awaui.com/docs/controls/shadcn/accordion-carousel.md): Accordion panels, a single Collapsible section, and a Carousel slider.
+  - Usage: `<Accordion Type="AccordionType.Single"><AccordionItem Value="q1"><AccordionTrigger>Is AwAUI WebView?</AccordionTrigger><AccordionContent>No, 100% pure C#.</AccordionContent></AccordionItem></Accordion>`
+- **Badge & Avatar** (`AwAUI.Shadcn`, slug: `badge`) [docs](https://awaui.com/docs/controls/shadcn/badge-avatar.md): Semantic Badge plus Avatar / AvatarGroup with image fallback, corner indicators, and stacked groups.
+  - Usage: `<Badge Variant="BadgeVariant.Secondary">NativeAOT</Badge>`
+- **CodeBlock & Kbd** (`AwAUI.Shadcn`, slug: `code-block`) [docs](https://awaui.com/docs/controls/shadcn/code-block.md): Code block (CodeBlock) with formatted display and copy support, plus keyboard key badges (Kbd / KbdGroup).
+  - Usage: `<KbdGroup><Kbd>⌘</Kbd><Kbd>K</Kbd></KbdGroup>`
+
+#### Feedback
+- **Alert & Sonner (Toast)** (`AwAUI.Shadcn`, slug: `alert`) [docs](https://awaui.com/docs/controls/shadcn/progress-skeleton.md): Inline status callout (Alert) and stacked global toast notifications (Sonner).
+  - Usage: `<Alert Variant="AlertVariant.Default"><AlertTitle>NativeAOT Ready</AlertTitle><AlertDescription>Zero runtime reflection.</AlertDescription></Alert>`
+- **Progress, Skeleton & Spinner** (`AwAUI.Shadcn`, slug: `progress`) [docs](https://awaui.com/docs/controls/shadcn/progress-skeleton.md): Linear progress bar (Progress), loading skeleton (Skeleton), and spinning loading indicator (Spinner).
+  - Usage: `<Progress Value="68" Class="w-64" />`
+
+#### Inputs
+- **Calendar & DatePicker** (`AwAUI.Shadcn`, slug: `calendar`) [docs](https://awaui.com/docs/controls/shadcn/calendar-datepicker.md): Month calendar view and popup date picker with single-day/range selection and localized date formats.
+  - Usage: `<DatePicker @bind-Value="_releaseDate" Placeholder="Pick a date" />`
+- **Checkbox & RadioGroup** (`AwAUI.Shadcn`, slug: `checkbox`) [docs](https://awaui.com/docs/controls/shadcn/checkbox.md): Checkbox and radio group with controlled binding, indeterminate state, and arrow-key navigation.
+  - Usage: `<Checkbox @bind-Checked="_agreed" />`
+- **Combobox** (`AwAUI.Shadcn`, slug: `combobox`) [docs](https://awaui.com/docs/controls/shadcn/combobox.md): Searchable, filterable autocomplete combobox for quickly finding options in large lists.
+  - Usage: `<Combobox Items="@_frameworks" @bind-Value="_selected" Placeholder="Search stack..." />`
+- **Form, Field & Label** (`AwAUI.Shadcn`, slug: `form`) [docs](https://awaui.com/docs/controls/shadcn/form-validation.md): Declarative form container, field wrappers, and integrated validation error messages.
+  - Usage: `<Field><Label For="name">Project name</Label><Input Id="name" @bind-Value="_name" /></Field>`
+- **Input & InputGroup** (`AwAUI.Shadcn`, slug: `input`) [docs](https://awaui.com/docs/controls/shadcn/input.md): Single-line text input and prefix/suffix input groups with built-in @bind-Value, Placeholder, and validation states.
+  - Usage: `<Input @bind-Value="_email" InputType="email" Placeholder="you@awaui.com" />`
+- **InputOTP** (`AwAUI.Shadcn`, slug: `input-otp`) [docs](https://awaui.com/docs/controls/shadcn/input-otp.md): Segmented verification code / one-time password input with paste distribution and automatic focus advance.
+  - Usage: `<InputOTP MaxLength="6" @bind-Value="_code" />`
+- **Select & NativeSelect** (`AwAUI.Shadcn`, slug: `select`) [docs](https://awaui.com/docs/controls/shadcn/select.md): Composable dropdown select (SelectTrigger / SelectContent / SelectItem) plus a lightweight native select.
+  - Usage: `<Select @bind-Value="_target"><SelectTrigger><SelectValue Placeholder="Select target" /></SelectTrigger><SelectContent><SelectItem Value="desktop">Desktop</SelectItem><SelectItem Value="harmony">HarmonyOS</SelectItem></SelectContent></Select>`
+- **Slider** (`AwAUI.Shadcn`, slug: `slider`) [docs](https://awaui.com/docs/controls/shadcn/slider.md): Continuous value and range slider with step ticks, keyboard fine-tuning, and touch dragging.
+  - Usage: `<Slider Min="0" Max="100" Step="5" @bind-Value="_volume" />`
+- **Switch** (`AwAUI.Shadcn`, slug: `switch`) [docs](https://awaui.com/docs/controls/shadcn/switch.md): Smooth sliding switch with Default / Sm sizes and two-way @bind-Checked binding.
+  - Usage: `<Switch @bind-Checked="_darkMode" Size="SwitchSize.Default" />`
+- **Textarea** (`AwAUI.Shadcn`, slug: `textarea`) [docs](https://awaui.com/docs/controls/shadcn/textarea.md): Multi-line text area with word wrapping, placeholder text, and two-way binding.
+  - Usage: `<Textarea @bind-Value="_notes" Placeholder="Write release notes..." Class="min-h-24" />`
+
+#### Layout
+- **Card** (`AwAUI.Shadcn`, slug: `card`) [docs](https://awaui.com/docs/controls/shadcn/card.md): Content card composed of CardHeader, CardTitle, CardDescription, CardAction, CardContent, and CardFooter.
+  - Usage: `<Card Class="w-96"><CardHeader><CardTitle>Deployments</CardTitle><CardDescription>Production targets</CardDescription></CardHeader><CardContent><text>All healthy</text></CardContent></Card>`
+- **Empty & Item** (`AwAUI.Shadcn`, slug: `empty`) [docs](https://awaui.com/docs/controls/shadcn/card.md): Standard empty-state placeholder (Empty) and list row item container (Item).
+  - Usage: `<Empty><EmptyTitle>No projects yet</EmptyTitle><EmptyDescription>Create your first AwAUI app.</EmptyDescription></Empty>`
+- **Resizable** (`AwAUI.Shadcn`, slug: `resizable`) [docs](https://awaui.com/docs/controls/shadcn/resizable.md): Draggable multi-pane split panels with adjustable ratios, ideal for IDE and workbench layouts.
+  - Usage: `<ResizablePanelGroup><ResizablePanel>Sidebar</ResizablePanel><ResizableHandle /><ResizablePanel>Editor</ResizablePanel></ResizablePanelGroup>`
+- **ScrollArea** (`AwAUI.Shadcn`, slug: `scroll-area`) [docs](https://awaui.com/docs/controls/shadcn/scroll-area.md): Shadcn scroll container with slim custom scrollbars and inertial scrolling.
+  - Usage: `<ScrollArea Class="h-72 rounded-md border p-4">...</ScrollArea>`
+- **Separator & AspectRatio** (`AwAUI.Shadcn`, slug: `separator`) [docs](https://awaui.com/docs/controls/shadcn/card.md): Horizontal/vertical divider lines and a fixed aspect-ratio media container.
+  - Usage: `<Separator Orientation="SeparatorOrientation.Horizontal" Class="my-4" />`
+- **Sidebar** (`AwAUI.Shadcn`, slug: `sidebar`) [docs](https://awaui.com/docs/controls/shadcn/sidebar.md): Collapsible app-level side navigation with a pinned desktop mode, an icon-only collapsed state, and a drawer on narrow screens.
+  - Usage: `<Sidebar><SidebarHeader>Workspace</SidebarHeader><SidebarContent>...</SidebarContent></Sidebar>`
+
+#### Navigation
+- **Command** (`AwAUI.Shadcn`, slug: `command`) [docs](https://awaui.com/docs/controls/shadcn/command.md): Cmd+K-style command palette with groups, live fuzzy filtering, and shortcut hints.
+  - Usage: `<Command><CommandInput Placeholder="Type a command..." /><CommandList><CommandItem OnSelect="OpenDocs">Open Docs</CommandItem></CommandList></Command>`
+- **DropdownMenu & ContextMenu** (`AwAUI.Shadcn`, slug: `dropdown-menu`) [docs](https://awaui.com/docs/controls/shadcn/dropdown-context-menu.md): Click-triggered dropdown menu and right-click context menu with nested submenus, checkable items, and shortcut labels.
+  - Usage: `<DropdownMenu><DropdownMenuTrigger><Button>Actions</Button></DropdownMenuTrigger><DropdownMenuContent><DropdownMenuItem>Duplicate</DropdownMenuItem></DropdownMenuContent></DropdownMenu>`
+- **NavigationMenu, Menubar & Breadcrumb** (`AwAUI.Shadcn`, slug: `navigation-menu`) [docs](https://awaui.com/docs/controls/shadcn/breadcrumb-pagination.md): Desktop top menu bar (Menubar), site-level dropdown navigation (NavigationMenu), breadcrumbs, and Pagination.
+  - Usage: `<Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink Href="/">Home</BreadcrumbLink></BreadcrumbItem></BreadcrumbList></Breadcrumb>`
+- **Tabs** (`AwAUI.Shadcn`, slug: `tabs`) [docs](https://awaui.com/docs/controls/shadcn/tabs.md): Tabs with Default / Line styles, horizontal/vertical orientation, and automatic/manual keyboard activation.
+  - Usage: `<Tabs DefaultValue="overview"><TabsList><TabsTrigger Value="overview">Overview</TabsTrigger><TabsTrigger Value="code">Code</TabsTrigger></TabsList><TabsContent Value="overview">...</TabsContent></Tabs>`
+
+#### Overlay
+- **Dialog & AlertDialog** (`AwAUI.Shadcn`, slug: `dialog`) [docs](https://awaui.com/docs/controls/shadcn/dialog.md): Modal dialog and destructive-action confirmation with built-in overlay, focus trapping, and Escape to close.
+  - Usage: `<Dialog @bind-Open="_open"><DialogContent><DialogHeader><DialogTitle>Confirm deploy</DialogTitle></DialogHeader><DialogFooter><Button @onclick="Confirm">Deploy</Button></DialogFooter></DialogContent></Dialog>`
+- **Popover, HoverCard & Tooltip** (`AwAUI.Shadcn`, slug: `popover`) [docs](https://awaui.com/docs/controls/shadcn/popover-tooltip.md): Anchored floating panel (Popover), hover preview card (HoverCard), and lightweight Tooltip.
+  - Usage: `<Tooltip><TooltipTrigger><Button Size="ButtonSize.Icon">?</Button></TooltipTrigger><TooltipContent>Press F12 for DevTools</TooltipContent></Tooltip>`
+- **Sheet & Drawer** (`AwAUI.Shadcn`, slug: `sheet`) [docs](https://awaui.com/docs/controls/shadcn/sheet-drawer.md): Slide-over side panel (Sheet) and bottom drawer (Drawer) with drag-to-dismiss gestures.
+  - Usage: `<Sheet @bind-Open="_inspectorOpen"><SheetContent><SheetHeader><SheetTitle>Inspector</SheetTitle></SheetHeader></SheetContent></Sheet>`
+
+### Stack: Charts (6)
+
+#### Visualization
+- **BarChart** (`AwAUI.Charts`, slug: `bar-chart`) [docs](https://awaui.com/docs/controls/charts/bar-chart.md): Pure C# self-drawn bar chart with Grouped and Stacked modes, rounded corners, and value labels.
+  - Usage: `<BarChart Series="@_sales" Categories="@_months" Mode="BarChartMode.Grouped" ShowValueLabels="true" />`
+- **CandlestickChart** (`AwAUI.Charts`, slug: `candlestick-chart`) [docs](https://awaui.com/docs/controls/charts/candlestick-chart.md): Pure C# financial OHLC candlestick chart with up/down coloring, viewport zoom/pan, and ChartSyncGroup crosshair linking.
+  - Usage: `<CandlestickChart Candles="@_candles" CandleWidthRatio="0.65f" ShowCrosshair="true" />`
+- **LineChart** (`AwAUI.Charts`, slug: `line-chart`) [docs](https://awaui.com/docs/controls/charts/line-chart.md): Pure C# self-drawn line/area chart with multiple series, smooth Bézier curves, grid lines, and hover hit-testing.
+  - Usage: `<LineChart Series="@_metrics" Smooth="true" ShowGridLines="true" />`
+- **PieChart** (`AwAUI.Charts`, slug: `pie-chart`) [docs](https://awaui.com/docs/controls/charts/pie-chart.md): Pure C# self-drawn pie and donut charts with InnerRadiusRatio, slice labels, and hover highlighting.
+  - Usage: `<PieChart Slices="@_distribution" InnerRadiusRatio="0.55f" />`
+- **ScatterChart** (`AwAUI.Charts`, slug: `scatter-chart`) [docs](https://awaui.com/docs/controls/charts/scatter-chart.md): Pure C# 2D scatter and bubble chart with per-point radius and color, ChartSpatialIndex O(1) hit-testing, and zoom/pan.
+  - Usage: `<ScatterChart Series="@_series" ShowGridLines="true" ShowCrosshair="true" />`
+- **StreamingLineChart** (`AwAUI.Charts`, slug: `streaming-line-chart`) [docs](https://awaui.com/docs/controls/charts/streaming-line-chart.md): Zero-allocation high-frequency real-time waveform chart built on a RingBufferSeries ring buffer with per-column Min-Max decimation.
+  - Usage: `<StreamingLineChart Series="@_channels" YMin="0" YMax="100" ShowGridLines="true" />`
+
+### Stack: Icons (1)
+
+#### Media
+- **Icon & LucideIcons** (`AwAUI.Icons.Lucide`, slug: `lucide-icon`) [docs](https://awaui.com/docs/controls/icons/lucide-icon.md): Built-in curated Lucide SVG icon set (LucideIcons.*) rendered via AwAUI.UI Icon / Svg, with no font dependency and automatic CSS currentColor inheritance.
+  - Usage: `<Icon Document="@LucideIcons.Search" Size="18px" Label="Search" />`
+
+## Official Reference Samples
+
+- **HelloWorld** (`samples/HelloWorld` | Stacks: Core, Fluent | Platforms: Windows, macOS, Linux): Minimal desktop app with .awaui, AwAppBuilder, FluentTheme, and NativeAOT single-file publishing.
+- **TodoApp** (`samples/TodoApp` | Stacks: Core, Fluent | Platforms: Windows, macOS, Linux, Browser): Reactive State<T>, Computed<T>, @bind, @key, code-behind, C# component interop, and F12 DevTools.
+- **PureCSharpTodo** (`samples/PureCSharpTodo` | Stacks: Core, Fluent | Platforms: Windows, macOS, Linux): Complete interactive Todo application written entirely in C# with Component.Build(), State<T>, Computed<T>, Context, Ref focus management, standard CSS, Fluent controls, stable keys, and no .awaui files.
+- **MarkupCookbook** (`samples/MarkupCookbook` | Stacks: Core, Fluent | Platforms: Windows, macOS, Linux): 10 executable .awaui recipes covering DirectBindings, @bind:event, control flow, named slots, generics, @attributes splatting, scoped CSS ::deep, inline SVG, _Imports.awaui, and MVVM interop.
+- **ControlCatalog** (`samples/ControlCatalog` | Stacks: Fluent | Platforms: Windows, macOS, Linux, Browser): Fluent stack showcase featuring AwAUI.Controls, DataGrid, FluentTheme, and AwAUI.Mvvm across Desktop and Browser.
+- **ShadcnGallery** (`samples/ShadcnGallery` | Stacks: Shadcn, Icons, Charts | Platforms: Windows, macOS, Linux, Browser): Shadcn New York v4 declarative .awaui component suite and Tailwind v4 runtime playground.
+- **WorkspaceApp** (`samples/WorkspaceApp` | Stacks: Core, Shadcn | Platforms: Windows, macOS, Linux, Browser): Full reference desktop/web workspace with custom frameless titlebar, multi-window support, and layered CSS.
+- **HarmonyShowcase** (`samples/HarmonyShowcase` | Stacks: Core, Shadcn | Platforms: HarmonyOS): HarmonyOS native host integration showcase demonstrating AwAUI XComponent rendering and touch input.
+
+## Documentation Index (Direct Raw Markdown Links)
+
+> Append `.md` to any docs page URL (e.g. `https://awaui.com/docs/awaui-syntax.md`), or pass `?locale=zh-CN` for Chinese (`https://awaui.com/docs/awaui-syntax.md?locale=zh-CN`).
+
+### Getting Started
+
+- [AwAUI documentation](https://awaui.com/docs/index.md): Learn AwAUI, a pure C# cross-platform UI engine with declarative .awaui components, standard CSS, software and GPU rendering, and built-in DevTools.
+- [Build with AI (Agent & LLM Guide)](https://awaui.com/docs/build-with-ai.md): AI-first context protocol for Claude Code, Cursor, Codex, Windsurf, and Devin: drop-in AGENTS.md rules, task-scoped /llms/{pack}.txt bundles, direct .md page URLs, and a compile-verified build loop.
+- [Getting started](https://awaui.com/docs/getting-started.md): Create your first AwAUI 0.3 application with templates or entry packages, understand zero-config defaults, run samples, and publish with NativeAOT.
+- [Project structure](https://awaui.com/docs/project-structure.md): Understand how AwAUI applications separate shared UI code from desktop, browser, and mobile host projects, and how .awaui files fit into that structure.
+- [Running the samples](https://awaui.com/docs/running-samples.md): Use the AwAUI sample applications as executable documentation for desktop, browser, Fluent, Shadcn, MVVM, state, drawing, DevTools, and product-style architecture.
+- [NativeAOT publishing](https://awaui.com/docs/native-aot.md): Publish AwAUI desktop applications with NativeAOT, understand trimming-aware architecture, size-optimized sample settings, runtime identifiers, packaging caveats, and verification steps.
+
+### Fundamentals & State
+
+- [Application model](https://awaui.com/docs/app-model.md): Understand AwAUI composition roots, Application, lifetimes, windows, UIHost, startup sequence, shutdown behavior, and cross-platform host selection.
+- [Component model](https://awaui.com/docs/component-model.md): Understand AwAUI components as UI = f(state), props adoption, Build lifecycle, State rules, UseEffect, context, keys, reconciliation, error boundaries, scoped styles, and pure C# interop.
+- [Reactive state](https://awaui.com/docs/state.md): Use State<T>, Computed<T>, Reactive.Effect, AsyncResource<T>, and QueryClient for fine-grained component state, reactive side effects, async derivation, and server-state caching with optimistic mutations.
+- [MVVM](https://awaui.com/docs/mvvm.md): Use AwAUI.Mvvm for ObservableObject ViewModels, commands, async commands, collection views, dependency injection, ViewModel-first composition, and integration with reactive .awaui UI.
+- [Navigation and routing](https://awaui.com/docs/router.md): Use AwAUI.Router for declarative code-based routing, compile-time C#-idiomatic file-based routing, nested layout shells, stateful tabs, guards, lazy loading, Browser History sync, and DeepLinks.
+- [Choosing state or MVVM](https://awaui.com/docs/mvvm-and-state.md): Decide when to use fine-grained State<T> and Computed<T> signals, classic AwAUI.Mvvm ViewModels and commands, or a hybrid of both in one application.
+
+### Markup · Language & Bindings
+
+- [.awaui Component Syntax](https://awaui.com/docs/awaui-syntax.md): Complete overview of .awaui single-file components: directives, template grammar, comments, compile-time Roslyn source generation, and NativeAOT compatibility.
+- [Expressions, Whitespace & Control Flow](https://awaui.com/docs/markup/expressions-control-flow.md): Complete rules for implicit and explicit C# expressions, escaping, JSX whitespace normalization, fragments, statement blocks, line text, control flow, and @key.
+- [Built-in Elements, Attributes & Inline SVG](https://awaui.com/docs/markup/intrinsic-elements-svg.md): Complete reference for AwAUI's 9 intrinsic elements, global and per-element attributes, ARIA role mappings, pass-through rules, and compile-time inline SVG serialization.
+- [Data Binding, Events, Commands & @ref](https://awaui.com/docs/awaui-binding-events.md): Deep reference for @bind, @bind:event, @bind-Property, all 27 runtime @on* events, event caching, ICommand integration, ObservableStateAdapter, and @ref.
+
+### Markup · Composition & Styles
+
+- [Named Slots, Scoped Templates & Generics](https://awaui.com/docs/markup/slots-templates-generics.md): Compose reusable components with default Children, named NodeList slots, typed Func<T, Node> templates with Context, @typeparam generic components, code-behind, and C# interop.
+- [Attribute Splatting (@attributes)](https://awaui.com/docs/markup/attribute-splatting.md): Forward arbitrary HTML/ARIA/data attributes and event handlers to root elements using @attributes, [CaptureUnmatchedAttributes], merge priority rules, and PropsEqual optimization.
+- [Scoped Styles, ::deep & _Imports.awaui](https://awaui.com/docs/markup/styles-and-imports.md): Component CSS scoping with [aw-xxxxxxxx], ::deep child penetration, adjacent *.awaui.css files, AwAUIGlobalStylesheet, _Imports.awaui, and the 8-step component tag resolution order.
+
+### Markup · Compiler, Tooling & Cookbook
+
+- [Code Generation & Direct Bindings](https://awaui.com/docs/markup/codegen-and-direct-bindings.md): Anatomy of generated *.g.cs files (#line alignment, PropsEqual, AdoptProps, static capacities, hot reload) and opt-in fine-grained AwAUIDirectBindings.
+- [MSBuild Configuration, Formatter & IDE Tooling](https://awaui.com/docs/markup/msbuild-and-tooling.md): Full reference for AwAUI.Markup.props and .targets MSBuild properties, item groups, dotnet watch, MarkupFormatter rules, and the official VS Code, Visual Studio & Rider extensions.
+- [Compiler Diagnostics Reference (AW4001–AW5002)](https://awaui.com/docs/markup/diagnostics-reference.md): Complete troubleshooting dictionary for every AwAUI.Markup (AW4001–AW4012), AwAUI.Tailwind (AW5001–AW5002), and Props generator (AW1006) diagnostic with examples and fixes.
+- [Markup Cookbook (10 Executable Recipes)](https://awaui.com/docs/markup/cookbook.md): 10 real, compiler-verified .awaui recipes from samples/MarkupCookbook covering direct bindings, forms, control flow, named slots, generics, attribute splatting, ::deep CSS, inline SVG, _Imports.awaui, and MVVM interop.
+
+### Pure C# · Code-first UI
+
+- [Pure C# code-first UI](https://awaui.com/docs/csharp/code-first-ui.md): Build complete AwAUI applications without .awaui files using Component.Build(), object-initializer node trees, State<T>, CSS, Fluent controls, and the PureCSharpTodo executable sample.
+- [Pure C# elements, state, and events](https://awaui.com/docs/csharp/elements-state-events.md): Complete code-first API guide for Node trees, intrinsic elements, loops, conditional UI, keys, attributes, CSS, events, controlled controls, State<T>, direct bindings, context, refs, lifecycle, effects, and component composition.
+- [PureCSharpTodo walkthrough](https://awaui.com/docs/csharp/pure-csharp-todo.md): File-by-file walkthrough of samples/PureCSharpTodo, a complete interactive AwAUI Todo application written entirely in C# with no .awaui files, including project setup, state store, context, keys, refs, CSS, theme switching, and headless interaction tests.
+
+### Styling & Layout
+
+- [CSS, layout, and Tailwind v4](https://awaui.com/docs/css-and-tailwind.md): Understand the AwAUI CSS engine, layout system, Fluent themes, Shadcn components, and Tailwind v4 utility integration.
+- [CSS engine in depth](https://awaui.com/docs/css-engine.md): Understand stylesheet sources, cascade ordering, layers, selector matching, inheritance, custom properties, computed values, diagnostics, themes, and the supported application-UI subset of CSS.
+- [Layout engine](https://awaui.com/docs/layout.md): Understand block, inline, flex, grid, table, positioned layout, atomic inline boxes, logical properties, layout panels, invalidation, and migration behavior in AwAUI.
+- [Themes and design tokens](https://awaui.com/docs/themes-tokens.md): Configure Fluent and Shadcn themes, semantic CSS custom properties, dark and high-contrast variants, compact density, Tailwind token mapping, scoped overrides, and product design-system rules.
+
+### Interaction, Graphics & Services
+
+- [Input, Focus, IME & Drag-Drop Interaction](https://awaui.com/docs/concepts/input-events.md): Understand AwAUI's cross-platform pointer capture, keyboard and shortcut routing, FocusScope, CJK IME and mobile soft keyboards, cursor shapes, and OS drag-and-drop.
+- [Graphics, DrawingContext & CSS Animation](https://awaui.com/docs/concepts/graphics-animation.md): Build fluid interfaces with CSS transitions and custom 2D vector rendering via AwAUI.Graphics DrawingContext and DisplayLists.
+- [Custom Controls & Reusable Components](https://awaui.com/docs/concepts/custom-controls.md): Author reusable .awaui components, custom painted controls with PaintSurface and DrawingSurface, and hybrid WebView wrappers for complex web libraries like ECharts and Monaco Editor.
+- [Building High-Performance Components](https://awaui.com/docs/concepts/high-performance-components.md): Design 60fps+ AwAUI components with zero per-frame VDOM rebuilds using SetStyleOverride, RequestAfterLayout FLIP physics, DrawingSurface caching, virtualization, and automated performance assertions.
+- [Platform Services (Clipboard, Storage, Notifications, Tray & Mobile)](https://awaui.com/docs/concepts/platform-services.md): Use AwAUI.Platform cross-platform abstractions for clipboard, native file dialogs, URI launching, system notifications, native menus, tray icons, displays, OS preferences, mobile haptics/share/deep-links, and headless CI test doubles.
+- [Cross-Platform Audio & Video Playback (AwAUI.Media)](https://awaui.com/docs/concepts/media-playback.md): Play native hardware-accelerated video and audio across Windows, macOS, Linux, Android, iOS, and HarmonyOS using AwAUI.Media declarative components, MediaController, AudioPlayer, and HeadlessMediaBackend.
+- [Multi-Window & Modal Dialogs](https://awaui.com/docs/concepts/multi-window.md): Build multi-window desktop applications with owned windows, async modal dialogs (ShowDialogAsync), WindowManager singleton windows, non-activating windows, Windows independent UI-thread windows, WindowCapabilities detection, multi-monitor placement, and single-view fallback.
+- [Cross-Platform Window Backdrops (Mica / Liquid Glass / Blur) & Modern Frame Customization](https://awaui.com/docs/concepts/window-backdrop-and-chrome.md): Complete guide to configuring Windows 11 Mica / Acrylic, macOS 26 Tahoe Liquid Glass / Vibrancy, Linux Wayland & X11 blur and dark title bars, HarmonyOS glass & insets, and iOS / Android / PWA window styling.
+
+### Controls Reference
+
+- [Component Library Overview](https://awaui.com/docs/component-library.md): Complete panoramic overview of the AwAUI component ecosystem: AwAUI.Shadcn (50+ composable components), AwAUI.Controls + DataGrid (Fluent desktop suite), AwAUI.Charts (6 pure C# vector charts), AwAUI.Icons.Lucide, and headless primitives.
+
+### Shadcn · Core & Overviews
+
+- [Shadcn stack overview and architecture](https://awaui.com/docs/shadcn-overview.md): Deep guide to AwAUI.Shadcn package boundaries, New York v4 tokens, runtime theme presets, TailwindMerge, Cva, composition with AsChild, dark mode, and the registry CLI workflow.
+- [Shadcn actions, inputs, and forms](https://awaui.com/docs/shadcn-actions-inputs.md): Production reference for Shadcn buttons, button groups, toggles, text inputs, input groups, OTP, selection controls, sliders, selects, comboboxes, calendars, date pickers, labels, fields, and validated forms.
+- [Shadcn layout, surfaces, and navigation](https://awaui.com/docs/shadcn-layout-navigation.md): Production reference for Shadcn cards, sidebars, scroll areas, resizable panels, separators, aspect ratios, empty states, items, tabs, command palettes, dropdown and context menus, navigation menus, menubars, breadcrumbs, and pagination.
+- [Shadcn overlays, feedback, and display](https://awaui.com/docs/shadcn-overlays-feedback.md): Production reference for Shadcn dialogs, alert dialogs, sheets, drawers, popovers, hover cards, tooltips, alerts, Sonner toasts, progress, skeletons, spinners, badges, and avatars.
+- [Shadcn data display and AI chat UI](https://awaui.com/docs/shadcn-data-ai.md): Production reference for Shadcn tables, data tables, accordions, collapsibles, carousels, code blocks, keyboard keycaps, chat bubbles, message scrolling, attachments, AI agent elements, execution traces, and questionnaires.
+- [Button, ButtonGroup, Toggle & ToggleGroup](https://awaui.com/docs/controls/shadcn/button.md): Control reference for AwAUI.Shadcn Button variants and sizes, compositional AsChild behavior, ButtonGroup, ButtonGroupSeparator, ButtonGroupText, Toggle, and ToggleGroup.
+- [Input, Textarea, InputOTP & Forms](https://awaui.com/docs/controls/shadcn/input.md): Control reference for Input, InputGroup, Textarea, InputOTP, Label, Kbd, Field composition, and FormController validation in AwAUI.Shadcn.
+- [Select & NativeSelect](https://awaui.com/docs/controls/shadcn/select.md): Complete control reference for AwAUI.Shadcn Select, SelectTrigger, SelectContent, SelectItem, groups, scroll buttons, and NativeSelect, including controlled state, keyboard navigation, form integration, and accessibility.
+- [Card, Layout Surfaces & Scrolling Panels](https://awaui.com/docs/controls/shadcn/card.md): Control reference for Card composition, Separator, AspectRatio, Empty, Item, and surface overview for Sidebar, ScrollArea, and Resizable panels in AwAUI.Shadcn.
+- [Tabs, Breadcrumb, Pagination & Navigation Menus](https://awaui.com/docs/controls/shadcn/tabs.md): Control reference for Tabs activation modes, list variants, vertical orientation, and ForceMount, plus overview links for Breadcrumb, Pagination, NavigationMenu, and Menubar in AwAUI.Shadcn.
+- [Dialog & AlertDialog](https://awaui.com/docs/controls/shadcn/dialog.md): Control reference for Dialog composition with @bind-Open, DialogTrigger, DialogPortal, DialogOverlay, DialogContent, header/footer/close parts, focus and dismissal callbacks, and AlertDialog in AwAUI.Shadcn.
+- [Sheet, Drawer, Popover, HoverCard & Tooltip](https://awaui.com/docs/controls/shadcn/sheet-drawer.md): Control reference for Sheet, Drawer (drag-to-dismiss, Direction, Dismissible, HandleOnly), logical Side edges, and anchored overlays (Popover, HoverCard, Tooltip) in AwAUI.Shadcn.
+- [Command, DropdownMenu & ContextMenu](https://awaui.com/docs/controls/shadcn/command.md): Control reference for the cmdk-style Command palette, CommandDialog with Ctrl/Cmd+K, subsequence ranking and Keywords filtering, plus overview links for DropdownMenu and ContextMenu in AwAUI.Shadcn.
+- [Sonner, Alert, Progress & Status Display](https://awaui.com/docs/controls/shadcn/sonner.md): Control reference for Sonner (ToastStore, ToastOptions, Promise<T>, Toaster, RichColors, swipe-to-dismiss, Hotkey) plus overview of Alert, Progress, Skeleton, Spinner, Badge, and Avatar in AwAUI.Shadcn.
+- [Table, DataTable & Rich Display](https://awaui.com/docs/controls/shadcn/data-table.md): Control reference for semantic Table parts, interactive DataTable<T>, DataTableColumn<T>, DataTableModel<T>, DataTableState, and related rich display controls in AwAUI.Shadcn.
+- [AI Chat, Bubble, Message, Attachment & Questionnaire](https://awaui.com/docs/controls/shadcn/ai-chat.md): Comprehensive control reference for AwAUI.Shadcn AI Chat suites: Chat shell, PromptInput, Suggestions, ModelSelector, Reasoning, ChainOfThought, Trace, Tool calls, Plan, Confirmation, Checkpoint, Sources, InlineCitation, AiContext, AiTask, Queue, FileTree, Terminal, StackTrace, TestResults, Subagent, plus Bubble, Message, MessageScroller, Attachment, and Questionnaire.
+
+### Shadcn · Inputs & Forms
+
+- [Checkbox](https://awaui.com/docs/controls/shadcn/checkbox.md): Complete control reference for AwAUI.Shadcn Checkbox, including controlled and uncontrolled state, indeterminate selection, Label and Field composition, FormController integration, keyboard behavior, and accessibility.
+- [RadioGroup](https://awaui.com/docs/controls/shadcn/radio-group.md): Complete control reference for AwAUI.Shadcn RadioGroup and RadioGroupItem, including controlled and uncontrolled selection, Orientation and Dir enums, roving focus, FormController validation, and accessibility.
+- [Switch](https://awaui.com/docs/controls/shadcn/switch.md): Complete control reference for AwAUI.Shadcn Switch and SwitchSize, including controlled State<T> usage, uncontrolled DefaultChecked, Label and Field rows, FormController integration, sizes, disabled state, and accessibility.
+- [Slider](https://awaui.com/docs/controls/shadcn/slider.md): Complete control reference for AwAUI.Shadcn Slider, including single values, multi-thumb ranges, vertical orientation, inverted and RTL axes, OnValueCommit callbacks, State<T> binding, keyboard behavior, and accessibility.
+- [Combobox](https://awaui.com/docs/controls/shadcn/combobox.md): Complete control reference for AwAUI.Shadcn Combobox, ComboboxItem, groups, custom filtering, controlled open state, OnSelect interception, form integration, keyboard navigation, and accessibility.
+- [Calendar & DatePicker](https://awaui.com/docs/controls/shadcn/calendar-datepicker.md): Complete control reference for AwAUI.Shadcn Calendar and DatePicker, including single, multiple, and range selection, dropdown captions, year navigation, culture, disabled dates, popover behavior, keyboard navigation, and accessibility.
+- [Textarea](https://awaui.com/docs/controls/shadcn/textarea.md): Complete control reference for AwAUI.Shadcn Textarea, including controlled State<T> editing, autogrow behavior, InputGroupTextarea composition, readonly and disabled states, FormController validation, events, and accessibility.
+- [InputOTP](https://awaui.com/docs/controls/shadcn/input-otp.md): Complete control reference for AwAUI.Shadcn InputOTP, InputOTPGroup, InputOTPSlot, and InputOTPSeparator, including per-character patterns, OnComplete, controlled State<T> values, paste behavior, validation, and accessibility.
+- [Toggle & ToggleGroup](https://awaui.com/docs/controls/shadcn/toggle-group.md): Complete control reference for AwAUI.Shadcn Toggle, ToggleGroup, ToggleGroupItem, ToggleVariant, and ToggleSize, including single and multiple selection, spacing, roving focus, and accessibility.
+- [Form, Field & Label](https://awaui.com/docs/controls/shadcn/form-validation.md): Complete control reference for AwAUI.Shadcn Form, FormController, FormValidators, FormControl auto-binding, Field composition, FieldError, and Label, including validation lifecycle, ARIA wiring, custom controls, and accessibility.
+
+### Shadcn · Surfaces, Overlays & AI
+
+- [Sidebar](https://awaui.com/docs/controls/shadcn/sidebar.md): Complete Sidebar reference: SidebarProvider state, desktop and mobile shells, all menu and structural parts, rich collapsed tooltips, Ctrl/Cmd+B shortcut, variants, and collapsible modes in AwAUI.Shadcn.
+- [Resizable](https://awaui.com/docs/controls/shadcn/resizable.md): Complete ResizablePanelGroup, ResizablePanel, and ResizableHandle reference: percentage layout, MinSize/MaxSize constraints, Collapsible panes, controlled @bind-Sizes, pointer dragging, double-click reset, and keyboard resizing.
+- [ScrollArea](https://awaui.com/docs/controls/shadcn/scroll-area.md): Complete ScrollArea and ScrollBar reference: vertical, horizontal, and bidirectional clipped viewports, ScrollAreaType overlay visibility modes, ScrollController programmatic scrolling, RTL direction, keyboard focus, and sizing best practices.
+- [AlertDialog](https://awaui.com/docs/controls/shadcn/alert-dialog.md): AlertDialog reference in AwAUI.Shadcn: modal confirmation composition, AlertDialogSize, AlertDialogMedia, safe cancel focus, outside-click lock, async destructive flows, and accessibility.
+- [Popover, HoverCard & Tooltip](https://awaui.com/docs/controls/shadcn/popover-tooltip.md): Anchored non-dialog overlays in AwAUI.Shadcn: Popover interaction, PopoverAnchor, HoverCard delays, TooltipProvider skip-delay groups, popper positioning, and accessibility.
+- [DropdownMenu & ContextMenu](https://awaui.com/docs/controls/shadcn/dropdown-context-menu.md): Menu reference for DropdownMenu and ContextMenu in AwAUI.Shadcn: AsChild triggers, checkbox and radio items, nested submenus with pointer grace areas, Popper positioning, keyboard navigation, typeahead, and destructive actions.
+- [Breadcrumb, Pagination, NavigationMenu & Menubar](https://awaui.com/docs/controls/shadcn/breadcrumb-pagination.md): Navigation control reference for Breadcrumb, Pagination, NavigationMenu, and Menubar in AwAUI.Shadcn: semantic composition, shared viewport, NavigationMenuLink.TriggerStyle, controlled state, submenus, keyboard behavior, and accessibility.
+- [Accordion, Collapsible & Carousel](https://awaui.com/docs/controls/shadcn/accordion-carousel.md): Disclosure and paging reference for Accordion, Collapsible, and Carousel: single and multiple expansion, DisclosureMotion height transitions, force mounting, controlled indexes, SlidesPerView, pointer drag, looping, keyboard interaction, and accessibility.
+- [Badge, Avatar & AvatarGroup](https://awaui.com/docs/controls/shadcn/badge-avatar.md): Identity and status primitive reference in AwAUI.Shadcn for Badge (6 variants, AsChild), Avatar, AvatarImage, AvatarFallback, AvatarBadge, AvatarGroup, and AvatarGroupCount.
+- [Progress, Skeleton, Spinner & Alert](https://awaui.com/docs/controls/shadcn/progress-skeleton.md): Feedback reference in AwAUI.Shadcn for Progress (determinate & indeterminate), Skeleton, Spinner, and Alert (with AlertTitle, AlertDescription, and AlertAction).
+- [CodeBlock, Kbd & KbdGroup](https://awaui.com/docs/controls/shadcn/code-block.md): Control reference for AwAUI.Shadcn CodeBlock with built-in lightweight syntax highlighting, line numbers, line highlighting, clipboard copy callbacks, Kbd/KbdGroup keycaps, and Typography prose primitives.
+- [Bubble, Message, MessageScroller & Attachment](https://awaui.com/docs/controls/shadcn/bubble-message.md): Control reference for conversation rows, bubble variants and reactions, auto-following chat scrolling, and stateful file attachments in AwAUI.Shadcn.
+- [Questionnaire](https://awaui.com/docs/controls/shadcn/questionnaire.md): Control reference for AwAUI.Shadcn multi-step questionnaires, question models, choice kinds, controlled and uncontrolled steps, answer events, inline validation, data slots, and accessibility.
+
+### Fluent · Guides & Grids
+
+- [Fluent Desktop Controls Guide](https://awaui.com/docs/fluent-controls.md): Comprehensive guide to AwAUI.Controls and AwAUI.Themes.Fluent: theme setup, variants, compact density, desktop buttons, data-entry inputs, classic layout panels, SplitView shells, and feedback controls.
+- [DataGrid & TreeDataGrid Guide](https://awaui.com/docs/fluent-datagrid.md): Deep dive into AwAUI.Controls.DataGrid: column definitions, DataGridLength sizing, sorting, SelectionModel row selection, in-place editing, hierarchical TreeDataGrid sources, and NativeAOT best practices.
+- [Lists, TreeView & Virtualized Collections](https://awaui.com/docs/fluent-collections.md): Architectural guide to ItemsControl, ItemsRepeater, ListBox, TreeView, SelectionModel<T>, and PrefixSumTree / Virtualizer variable-height virtualization in AwAUI.Controls.
+- [Buttons (Fluent Desktop)](https://awaui.com/docs/controls/fluent/buttons.md): Complete reference for AwAUI.Controls Fluent buttons: Button, ToggleButton, RepeatButton, DropDownButton, SplitButton, ToggleSplitButton, and HyperlinkButton.
+- [Inputs & Pickers (Fluent Desktop)](https://awaui.com/docs/controls/fluent/inputs-pickers.md): Hub and API reference for AwAUI.Controls Fluent inputs, selection controls (CheckBox, ToggleSwitch, RadioButton), Form validation (Form, FormContext, FormValidators), and pickers.
+- [Panels (Classic Desktop Layout)](https://awaui.com/docs/controls/fluent/panels.md): Reference for AwAUI.Controls desktop layout panels: StackPanel, WrapPanel, ScrollViewer, Grid, UniformGrid, DockPanel, RelativePanel, GridSplitter, Viewbox, Canvas, Decorator, Border, HeaderedContentControl, and Separator.
+- [Navigation, Menus & Feedback (Fluent Desktop)](https://awaui.com/docs/controls/fluent/navigation-menus.md): Architecture guide and API reference for AwAUI.Controls navigation shells, menus, feedback controls, Carousel, TransitioningContentControl, Separator, and SelectableTextBlock.
+- [DataGrid (Virtualized Enterprise Grid)](https://awaui.com/docs/controls/fluent/datagrid.md): Complete API reference for AwAUI.Controls.DataGrid.DataGrid: column types, DataGridLength, sorting, extended selection, inline editing, and NativeAOT best practices.
+- [TreeDataGrid (Hierarchical Grid)](https://awaui.com/docs/controls/fluent/treedatagrid.md): API reference for AwAUI.Controls.DataGrid.TreeDataGrid with FlatTreeDataGridSource<T> and HierarchicalTreeDataGridSource<T> for NativeAOT-safe virtualized trees.
+
+### Fluent · Individual Controls
+
+- [TextBox & MaskedTextBox](https://awaui.com/docs/controls/fluent/textbox.md): Complete reference for AwAUI.Controls.TextBox, Label, and MaskedTextBox: validation, password entry, multiline mode, inner adornments, mask placeholders, and MVVM binding.
+- [NumericUpDown & Slider](https://awaui.com/docs/controls/fluent/numeric-up-down.md): Complete reference for AwAUI.Controls.NumericUpDown and Slider: min/max ranges, increments, Culture & FormatString, button spinner, keyboard stepping, Form validation, and MVVM binding.
+- [ComboBox & AutoCompleteBox](https://awaui.com/docs/controls/fluent/combobox-autocomplete.md): Complete reference for AwAUI.Controls.ComboBox and AutoCompleteBox: selection state, dropdown control, ItemText/ItemFilter, async ItemsSourceProvider, form validation, keyboard typeahead, and Fluent styling.
+- [ColorPicker & ColorView](https://awaui.com/docs/controls/fluent/color-picker.md): Complete reference for AwAUI.Controls.ColorPicker, ColorView, and ColorMath: inline HSV spectrum editing, dropdown placement, alpha channel, live hex input, preset palettes, and Fluent styling.
+- [Calendar & Date/Time Pickers](https://awaui.com/docs/controls/fluent/date-time-pickers.md): Complete reference for AwAUI.Controls.Calendar, DatePicker, CalendarDatePicker, and TimePicker: selection modes, CalendarRange, display constraints, date/time formats, culture support, and Fluent tokens.
+- [ListBox & TreeView](https://awaui.com/docs/controls/fluent/listbox-treeview.md): Complete reference for AwAUI.Controls.ListBox and TreeView: SelectionMode flags, SelectionModel range tracking, expanded keys, async lazy loading, virtualization, item templates, and keyboard navigation.
+- [ItemsControl & ItemsRepeater](https://awaui.com/docs/controls/fluent/items-repeater.md): Complete reference for AwAUI.Controls.ItemsControl and ItemsRepeater: items pipeline, custom panels, fixed and variable-size virtualization, multi-lane grids, ScrollController, observable collections, and virtualization primitives.
+- [SplitView, TabControl & TabStrip](https://awaui.com/docs/controls/fluent/splitview-tabcontrol.md): Complete reference for AwAUI.Controls.SplitView, TabControl, and TabStrip: display modes, pane placement, compact rails, tab items, orientation, controlled selection, and Fluent tokens.
+- [Menu, ContextMenu, MenuFlyout & Popup](https://awaui.com/docs/controls/fluent/menus-flyouts.md): Complete reference for AwAUI.Controls.Menu, MenuItem, ContextMenu, MenuFlyout, MenuFlyoutItem, and Popup: commands, check/radio items, submenus with safe-triangle grace area, anchoring, and dismissal.
+- [InfoBar, ProgressBar, ProgressRing, Expander & ToolTip](https://awaui.com/docs/controls/fluent/infobar-progress.md): Complete reference for AwAUI.Controls.InfoBar, ProgressBar, ProgressRing, Expander, ToolTip, and SelectableTextBlock: severity live regions, determinate and indeterminate progress, disclosure focus restoration, and anchored hints.
+
+### Charts, Icons & Primitives
+
+- [Pure C# Charts & Lucide Icons](https://awaui.com/docs/charts-and-icons.md): Render anti-aliased LineChart, BarChart, PieChart, ScatterChart, CandlestickChart, and StreamingLineChart with AwAUI.Charts and zero-font-dependency Lucide SVG icons with AwAUI.Icons.Lucide.
+- [Headless Primitives & Custom Design Systems](https://awaui.com/docs/headless-primitives.md): Build custom design systems on AwAUI.Controls.Primitives: FocusScope, RovingFocusGroup, DismissableLayer, PresenceGate, PopperEngine, ControllableState, Slot, Virtualizer, and drag behaviors.
+- [LineChart](https://awaui.com/docs/controls/charts/line-chart.md): Complete API reference for AwAUI.Charts.LineChart covering ChartSeries, smooth cubic curves, area fill, Min-Max decimation, dual-layer rendering, viewport zoom/pan, and hit-testing.
+- [BarChart](https://awaui.com/docs/controls/charts/bar-chart.md): Complete API reference for AwAUI.Charts.BarChart supporting Grouped and Stacked modes, negative value stacking, rounded bars, value labels, dual-layer hover highlight, and hit-testing.
+- [PieChart](https://awaui.com/docs/controls/charts/pie-chart.md): Complete API reference for AwAUI.Charts.PieChart supporting pie and donut layouts via PieSlice, InnerRadiusRatio, StartAngleDegrees, HoverOffset, and polar hit-testing.
+- [ScatterChart](https://awaui.com/docs/controls/charts/scatter-chart.md): Complete API reference for AwAUI.Charts.ScatterChart supporting 2D scatter and bubble plots, per-point radii and colors, ChartSpatialIndex O(1) hit-testing, and viewport zoom/pan.
+- [CandlestickChart](https://awaui.com/docs/controls/charts/candlestick-chart.md): Complete API reference for AwAUI.Charts.CandlestickChart supporting financial OHLC candles, bullish/bearish styling, ChartViewportController windowing, and ChartSyncGroup crosshair sync.
+- [StreamingLineChart](https://awaui.com/docs/controls/charts/streaming-line-chart.md): Complete API reference for AwAUI.Charts.StreamingLineChart and RingBufferSeries for zero-allocation real-time telemetry, automatic Min-Max decimation, and imperative data invalidation.
+- [Lucide Icons, Icon & Svg](https://awaui.com/docs/controls/icons/lucide-icon.md): Reference for the curated AwAUI.Icons.Lucide document set (33 icons + alias), the AwAUI.UI Icon component, the Svg element, and AwAUI.Svg parsing/rendering options.
+- [FocusScope & RovingFocusGroup](https://awaui.com/docs/controls/primitives/focus-scope.md): Reference for AwAUI focus scopes, focus restoration and trapping, FocusScopeStack nesting, roving focus logic, RovingFocusGroup, and RovingFocusGroupItem.
+- [DismissableLayer & Presence](https://awaui.com/docs/controls/primitives/dismissable-layer.md): Reference for stacked dismissal, outside interaction events, modal pointer blocking, branch regions, Presence exit-motion state, and PresenceGate.
+- [PopperEngine, Placement & SubmenuGraceArea](https://awaui.com/docs/controls/primitives/popper-engine.md): Reference for AwAUI anchored positioning, placements, Radix-ordered collision middleware, CSS layout variables, Popper components, and submenu pointer-grace polygons.
+- [Virtualizer, SelectionModel & TypeAhead](https://awaui.com/docs/controls/primitives/virtualizer.md): Reference for variable-size virtualization, PrefixSumTree, VirtualizerRecyclingPool slot reuse, VirtualizerScrolling, SelectionModel, and keyboard TypeAhead.
+- [ControllableState, Slot & SlottableComponent](https://awaui.com/docs/controls/primitives/controllable-state.md): Reference for controlled and uncontrolled component state, nullable value synchronization, Radix-style Slot merging, SlottableComponent, and event composition.
+- [Drag Gestures, ResizableSplit & SliderBehavior](https://awaui.com/docs/controls/primitives/drag-gestures.md): Reference for PointerDragSession pointer capture, ResizableSplit panes and keyboard separator behavior, BottomSheetDragBehavior dismissal physics, and SliderBehavior single/range slider interactions.
+
+### Platforms & Deployment
+
+- [Platform support and desktop hosting](https://awaui.com/docs/platforms.md): Review AwAUI platform targets, desktop composition, renderer selection, input and windowing services, validation status, Browser/Android/iOS caveats, and release verification guidance.
+- [HarmonyOS Host & Native Integration](https://awaui.com/docs/harmonyos.md): Compile pure C# AwAUI apps to native HarmonyOS / OpenHarmony shared libraries via .NET NativeAOT + NDK with ArkUI XComponent, GLES/Vulkan rendering, adaptive 120Hz frame rates, and native ArkTS interop.
+- [Browser hosting](https://awaui.com/docs/browser.md): Build and publish AwAUI Browser/WebAssembly applications, choose WebGL2 or software rendering, understand browser composition, asset hosting, validation gaps, and deployment constraints.
+- [Mobile Hosting (Android & iOS)](https://awaui.com/docs/mobile.md): Configure AwAUI.Android and AwAUI.iOS single-view hosts, edge-to-edge SafeAreaInsets, mobile platform services (haptics, share sheet, deep links, system bars, back button), Dynamic Type, and real-device validation checklists.
+- [Desktop Packaging & Distribution](https://awaui.com/docs/deployment/desktop-packaging.md): Package and distribute AwAUI desktop applications for Windows, macOS, and Linux using NativeAOT single-file builds, trimming options, and release checklists.
+
+### Tooling & Testing
+
+- [AwAUI CLI](https://awaui.com/docs/cli.md): Use the awaui CLI for build-time diagnostics, watch-based development, formatting, compilation, project creation, stylesheet initialization, registry component installation, and component diffs.
+- [DevTools, IDE tooling, and hot reload](https://awaui.com/docs/devtools-and-hotreload.md): Inspect a running AwAUI window, apply source edits with hot reload, and choose the right IDE or terminal debugging workflow.
+- [IDE Tooling (VS Code, Visual Studio & Rider)](https://awaui.com/docs/ide-tooling.md): Install and use the official AwAUI extensions for VS Code, Visual Studio, and JetBrains Rider with bundled Roslyn/CSS4/Tailwind v4 LSP, Interactive Live Preview, and F5 Debug Hot Reload.
+- [Testing and headless UI](https://awaui.com/docs/testing.md): Test AwAUI applications with unit tests, deterministic headless platform services, scripted input, window lifecycle events, screenshots, and platform validation matrices.
+
+### Migration Guides
+
+- [Migrating to AwAUI 0.3.0](https://awaui.com/docs/migrating-to-0-3.md): Complete upgrade guide from AwAUI 0.2.x to 0.3.0: entry packages, zero-config builders, default behavior changes, unified Platform services, full-platform DevTools, and obsolete API mappings.
+- [Migrating from Avalonia — Overview & Roadmap](https://awaui.com/docs/migrating-from-avalonia.md): Complete engineering handbook for migrating Avalonia 11/12 apps to AwAUI: architecture comparison, stack selection, 5-phase incremental roadmap, and chapter index.
+- [Avalonia → AwAUI Cheat Sheet](https://awaui.com/docs/migration/avalonia-cheat-sheet.md): Side-by-side lookup table mapping 60+ Avalonia startup, XAML markup, binding, property, CSS pseudo-class, layout, control, platform service, and testing concepts to AwAUI.
+- [Convert Avalonia XAML to .awaui](https://awaui.com/docs/migration/avalonia-xaml-to-awaui.md): A deep, side-by-side conversion guide for Avalonia AXAML views, compiled bindings, converters, attached properties, templates, component slots, and common XAML migration pitfalls.
+- [Migrate Avalonia styles to CSS](https://awaui.com/docs/migration/avalonia-styles-to-css.md): Translate Avalonia selectors, pseudo-classes, resource dictionaries, theme variants, ControlTheme inheritance, animations, and styling architecture to AwAUI CSS, Fluent themes, Shadcn, and Tailwind v4.
+- [Migrate Avalonia MVVM and data binding](https://awaui.com/docs/migration/avalonia-mvvm-binding.md): Move CommunityToolkit.Mvvm and ReactiveUI ViewModels, commands, view location, collection views, validation, converters, threading, and disposal patterns from Avalonia to AwAUI.Mvvm and fine-grained reactive state.
+- [Avalonia Properties, Custom Controls, Events & Layout Migration](https://awaui.com/docs/migration/avalonia-properties-controls.md): Migrate Avalonia StyledProperty, DirectProperty, AttachedProperty, UserControl, TemplatedControl, routed events, and XAML layout panels to AwAUI component props, ControllableState, primitives, DOM-style events, CSS, and layout controls.
+- [Avalonia App, Windowing, Platform Services & HarmonyOS Migration](https://awaui.com/docs/migration/avalonia-app-platform.md): Migrate Avalonia startup, lifetimes, windows, custom chrome, platform services, drag-drop, desktop multi-window orchestration, Browser WebAssembly hosting, mobile targets, and HarmonyOS NativeAOT deployment to AwAUI.
+- [DataGrid, TreeDataGrid, Headless UI Testing & NativeAOT Migration](https://awaui.com/docs/migration/avalonia-datagrid-testing.md): Migrate Avalonia.Controls.DataGrid, TreeDataGrid, Avalonia.Headless tests, Avalonia.Diagnostics, and NativeAOT builds to AwAUI with a troubleshooting checklist.
+- [Inline formatting and table layout migration](https://awaui.com/docs/new-layout-migration.md): Understand the behavior changes introduced by inline formatting and table layout, how to preserve legacy semantics, and how to validate migrated applications.
+
+### WPF → AwAUI Migration
+
+- [Migrating from WPF — Deep Analysis & Migration Roadmap](https://awaui.com/docs/migrating-from-wpf.md): Complete engineering handbook for migrating WPF (.NET Framework 4.x / .NET 8–10 Windows Desktop) apps to AwAUI: verified architectural comparison, honest capability gap matrix, stack selection, and a 5-phase incremental roadmap.
+- [WPF → AwAUI Complete Cheat Sheet](https://awaui.com/docs/migration/wpf-cheat-sheet.md): Source-verified side-by-side lookup table mapping 100+ WPF project, XAML, layout, styling, trigger, binding, MVVM, control, Win32, graphics, and testing concepts to AwAUI.
+- [WPF XAML & Layout Panels to .awaui and CSS](https://awaui.com/docs/migration/wpf-xaml-layout-to-awaui.md): End-to-end conversion of WPF XAML views, layout panels (Grid, DockPanel, StackPanel, Canvas, Viewbox), Visibility, Margin/Padding coordinate differences, ItemsControl virtualization, and Pack URIs to .awaui and CSS.
+- [WPF Styles, Triggers, ControlTemplates & Storyboards to CSS](https://awaui.com/docs/migration/wpf-styles-triggers-templates.md): Migrate WPF ResourceDictionary, StaticResource/DynamicResource, Style BasedOn, Trigger/DataTrigger, ControlTemplate, VisualStateManager, and Storyboard animations to AwAUI CSS, design tokens, primitives, and zero-rebuild [Motion] physics.
+- [WPF MVVM, Data Binding, Commands & Validation Migration](https://awaui.com/docs/migration/wpf-mvvm-binding-validation.md): Migrate WPF INotifyPropertyChanged ViewModels, CommunityToolkit.Mvvm, Prism, RoutedCommand/CommandManager, CollectionViewSource, IValueConverter, INotifyDataErrorInfo, and Dispatcher threading to AwAUI.Mvvm and reactive State<T>.
+- [WPF DependencyProperty, Routed Events, Custom Controls, DataGrid & Graphics](https://awaui.com/docs/migration/wpf-controls-events-graphics.md): Migrate WPF DependencyProperty, AttachedProperty, Preview/Bubble routed events, KeyBindings, UserControl/CustomControl, DataGrid, Frame navigation, and FrameworkElement.OnRender(DrawingContext) to AwAUI.
+- [WPF App Lifecycle, Windowing, Win32 Interop, Headless CI & NativeAOT](https://awaui.com/docs/migration/wpf-windowing-win32-deployment.md): Migrate WPF .NET Framework 4.x/WindowsDesktop hosting, App.xaml, Window, ShowDialog, WindowChrome, WindowInteropHelper, HwndHost, Win32 dialogs, NotifyIcon, MediaElement, UIAutomation tests, and deployment to AwAUI + NativeAOT.
+
+### Engine & Rendering
+
+- [Architecture overview](https://awaui.com/docs/architecture.md): Understand AwAUI architecture end to end: component model, reactive state, compiled markup, CSS and layout, rendering pipeline, platform abstraction, desktop/browser hosts, testing, and design constraints.
+- [Rendering pipeline](https://awaui.com/docs/rendering.md): Understand AwAUI's hybrid CPU/GPU rendering strategy, display-list recording, software and GPU backends, text rasterization, atlases, safety limits, compositor direction, and performance diagnostics.
+

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>AwaDemo.App</RootNamespace>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AwAUIMarkupBuiltInNamespaces>none</AwAUIMarkupBuiltInNamespaces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AwAUI.Desktop.App" Version="0.3.5" />
+    <PackageReference Include="AwAUI.Markup" Version="0.3.5" />
+    <PackageReference Include="AwAUI.Shadcn" Version="0.3.5" />
+    <PackageReference Include="AwAUI.Tailwind" Version="0.3.5" />
+    <PackageReference Include="AwAUI.Icons.Lucide" Version="0.3.5" />
+    <PackageReference Include="AwAUI.Charts" Version="0.3.5" />
+    <PackageReference Include="AwAUI.DevTools" Version="0.3.5" Condition="'$(Configuration)' == 'Debug'" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AwAUITailwindStylesheet Include="Styles/app.css" />
+  </ItemGroup>
+</Project>

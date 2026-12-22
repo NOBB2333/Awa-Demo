@@ -1,0 +1,145 @@
+@using System.Threading.Tasks
+@using AwAUI.Charts
+@using AwAUI.Graphics
+
+<div class="flex h-full flex-col gap-4 min-h-0">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-col gap-0.5">
+            <text class="text-base font-semibold">Live Offscreen Benchmark (1536×1024, DPI 1, 60 frames)</text>
+            <text class="text-xs text-muted-foreground">@StatusText</text>
+        </div>
+        <div class="flex items-center gap-2">
+            <Badge Variant="BadgeVariant.Secondary">@($"GPU: {GpuName}")</Badge>
+            <Button Variant="ButtonVariant.Default" Disabled="@Running" @onclick="RunBenchmark">
+                <Icon Document="@LucideIcons.RefreshCw" Size="15px" />
+                @(Running ? "Running..." : "Run Live Benchmark")
+            </Button>
+        </div>
+    </div>
+
+    @if (ChartSeriesData.Count > 0)
+    {
+        <Card>
+            <CardHeader>
+                <CardTitle>FPS Comparison (Higher is Better)</CardTitle>
+                <CardDescription>Measured directly on this machine with Direct3D 11 GPU vs CPU Software Rasterizer.</CardDescription>
+            </CardHeader>
+            <CardContent>
+                <BarChart Width="960"
+                          Height="230"
+                          Series="@ChartSeriesData"
+                          Categories="@ChartCategories"
+                          Mode="BarChartMode.Grouped"
+                          CornerRadius="4f"
+                          CategoryGapRatio="0.24f"
+                          BarGapRatio="0.14f"
+                          ShowValueLabels="true" />
+            </CardContent>
+        </Card>
+    }
+
+    <Card Class="flex flex-1 flex-col min-h-0">
+        <CardHeader>
+            <CardTitle>Detailed Results</CardTitle>
+            <CardDescription>Avg/P95 ms includes data mutation, InvalidatePaint, RunFrame, DisplayList record &amp; rasterize (+ GPU wait).</CardDescription>
+        </CardHeader>
+        <CardContent Class="flex flex-1 flex-col overflow-y-auto min-h-0">
+            <div class="perf-table-row perf-table-head">
+                <text class="perf-col-name">Scene</text>
+                <text class="perf-col-backend">Backend</text>
+                <text class="perf-col-num">Avg ms</text>
+                <text class="perf-col-num">P95 ms</text>
+                <text class="perf-col-num">FPS</text>
+                <text class="perf-col-bytes">Alloc B/frame</text>
+                <text class="perf-col-note">Notes / SHA</text>
+            </div>
+            @if (Rows.Count == 0)
+            {
+                <div class="flex items-center justify-center p-8">
+                    <text class="text-sm text-muted-foreground">Click "Run Live Benchmark" above (or run `dotnet run -c Release --project benches/AwaDemo.Bench` for full 120-frame tiered-compilation-off numbers).</text>
+                </div>
+            }
+            else
+            {
+                @foreach (var row in Rows)
+                {
+                    <div @key="@($"{row.Backend}:{row.Scene}")" class="perf-table-row">
+                        <text class="perf-col-name font-medium">@row.Scene</text>
+                        <text class="perf-col-backend">@row.Backend</text>
+                        <text class="perf-col-num">@($"{row.MeanMs:F3}")</text>
+                        <text class="perf-col-num">@($"{row.P95Ms:F3}")</text>
+                        <text class="perf-col-num font-semibold">@($"{row.Fps:F1}")</text>
+                        <text class="perf-col-bytes">@($"{row.AllocBytesPerFrame:N0}")</text>
+                        <text class="perf-col-note">@($"{row.Note} · sha={row.HashPrefix}")</text>
+                    </div>
+                }
+            }
+        </CardContent>
+    </Card>
+</div>
+
+@code {
+    [State] bool _running;
+    [State] string _gpuName = "Pending run";
+    [State] string _statusText = "Ready. Click Run Live Benchmark to measure real D3D11 GPU vs Software Rasterizer on your PC.";
+    [State] IReadOnlyList<BenchResultRow> _rows = [];
+    [State] IReadOnlyList<string> _chartCategories = [];
+    [State] IReadOnlyList<AwAUI.Charts.ChartSeries> _chartSeriesData = [];
+
+    async void RunBenchmark()
+    {
+        if (Reactive.Untrack(() => Running)) return;
+        Reactive.Batch(() =>
+        {
+            Running = true;
+            StatusText = "Running warmup + 60 timed frames per scene (D3D11 GPU & Software CPU)...";
+        });
+
+        try
+        {
+            var result = await Task.Run(() => BenchEngine.RunSuite(60));
+            var categories = new List<string> { "scatter", "bars", "heatmap-full", "heatmap-tiled" };
+            var d3dValues = new double[categories.Count];
+            var cpuValues = new double[categories.Count];
+            bool hasD3d = false;
+
+            foreach (var r in result.Rows)
+            {
+                int idx = categories.IndexOf(r.Scene);
+                if (idx < 0) continue;
+                if (r.Backend.Contains("D3D11", StringComparison.Ordinal))
+                {
+                    d3dValues[idx] = Math.Round(r.Fps, 1);
+                    hasD3d = true;
+                }
+                else
+                {
+                    cpuValues[idx] = Math.Round(r.Fps, 1);
+                }
+            }
+
+            var series = new List<AwAUI.Charts.ChartSeries>();
+            if (hasD3d)
+                series.Add(new AwAUI.Charts.ChartSeries("D3D11 GPU (FPS)", d3dValues, AwAUI.Color.FromRgb(56, 189, 248)));
+            series.Add(new AwAUI.Charts.ChartSeries("Software CPU (FPS)", cpuValues, AwAUI.Color.FromRgb(16, 185, 129)));
+
+            Reactive.Batch(() =>
+            {
+                GpuName = result.GpuName;
+                Rows = result.Rows;
+                ChartCategories = categories;
+                ChartSeriesData = series;
+                StatusText = $"Completed 8 scenarios in {result.TotalSeconds:F2}s.";
+                Running = false;
+            });
+        }
+        catch (Exception ex)
+        {
+            Reactive.Batch(() =>
+            {
+                StatusText = $"Benchmark failed: {ex.Message}";
+                Running = false;
+            });
+        }
+    }
+}

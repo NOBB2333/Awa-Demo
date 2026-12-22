@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    NativeAOT switch for AwAUI desktop projects.
+    Using -p:NativeAot=true instead of -p:PublishAot=true prevents PublishAot from
+    propagating into netstandard2.0 source-generator projects (NETSDK1207).
+  -->
+  <PropertyGroup>
+    <PublishAot Condition="'$(PublishAot)' != 'true' and '$(NativeAot)' == 'true'">true</PublishAot>
+    <Nullable>enable</Nullable>
+    <LangVersion>15</LangVersion>
+  </PropertyGroup>
+</Project>

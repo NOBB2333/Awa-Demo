@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AwaDemo.App/AwaDemo.App.csproj" />
+  </Folder>
+  <Folder Name="/benches/">
+    <Project Path="benches/AwaDemo.Bench/AwaDemo.Bench.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AwaDemo.Tests/AwaDemo.Tests.csproj" />
+  </Folder>
+</Solution>
